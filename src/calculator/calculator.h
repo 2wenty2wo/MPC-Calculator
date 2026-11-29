@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Kerem Kilic (Ellic Studio)
+#pragma once
+#include <memory>
+#include <string>
+
+// Thin adapter over Microsoft CalcManager (MIT). Engine allocates — call only
+// off the audio thread (behind a mutex in the app). Standard mode: immediate
+// execution (2+3×4=20), engine 16-digit input limit.
+class Calculator {
+public:
+    enum class Key : unsigned char {
+        D0, D1, D2, D3, D4, D5, D6, D7, D8, D9,
+        Dot, Equals,
+        Add, Sub, Mul, Div,
+        Percent, Sign, Sqrt, DoubleZero,
+        Backspace, AllClear,
+        MemPlus, MemMinus, MemRecall, MemClear,
+        Undo, Redo,
+    };
+
+    static constexpr int tape_capacity = 20;
+    static constexpr int undo_capacity = 32;
+
+    Calculator();
+    ~Calculator();
+    Calculator(const Calculator&) = delete;
+    Calculator& operator=(const Calculator&) = delete;
+
+    void press(Key key);
+    void set_decimals(int mode); // -1 FLOAT, 0..6 fixed (display only)
+    int decimals() const { return decimals_; }
+    void scroll_tape(int delta);
+
+    const char* result() const { return result_.c_str(); }
+    const char* expression() const { return expression_.c_str(); }
+    bool error() const { return error_; }
+    bool has_memory() const { return has_memory_; }
+    bool viewing_tape() const { return viewing_tape_; }
+    int tape_count() const;
+    int tape_index() const { return viewing_tape_ ? tape_index_ : -1; }
+    const char* tape_at(int i) const;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+
+    std::string result_ {"0"};
+    std::string expression_;
+    bool error_ = false;
+    bool has_memory_ = false;
+    bool viewing_tape_ = false;
+    int tape_index_ = 0;
+    int decimals_ = -1;
+
+    void refresh_from_engine();
+    void apply_decimals_display();
+};

@@ -1,0 +1,38 @@
+diff --git a/src/CalcManager/CalculatorManager.h b/src/CalcManager/CalculatorManager.h
+--- a/src/CalcManager/CalculatorManager.h
++++ b/src/CalcManager/CalculatorManager.h
+@@ -98,6 +98,23 @@
+         void MemorizedNumberClear(_In_ unsigned int);
+         void MemorizedNumberClearAll();
+ 
++        // Exact values for MPC Calculator's replay boundary and tape.
++        const std::vector<CalcEngine::Rational>& MemoryValues() const
++        {
++            return m_memorizedNumbers;
++        }
++        void SetMemoryValues(const std::vector<CalcEngine::Rational>& memory)
++        {
++            m_memorizedNumbers = memory;
++            SetMemorizedNumbersString();
++        }
++        const CalcEngine::Rational& CurrentValue() const { return m_currentCalculatorEngine->CurrentValue(); }
++        void RecallValue(const CalcEngine::Rational& value)
++        {
++            m_persistedPrimaryValue = value;
++            LoadPersistedPrimaryValue();
++        }
++
+         bool IsEngineRecording();
+         bool IsInputEmpty();
+         void SetRadix(RadixType iRadixType);
+diff --git a/src/CalcManager/Header Files/CalcEngine.h b/src/CalcManager/Header Files/CalcEngine.h
+--- a/src/CalcManager/Header Files/CalcEngine.h
++++ b/src/CalcManager/Header Files/CalcEngine.h
+@@ -63,6 +63,7 @@
+     void DisplayError(uint32_t nError);
+     std::unique_ptr<CalcEngine::Rational> PersistedMemObject();
+     void PersistedMemObject(CalcEngine::Rational const& memObject);
++    const CalcEngine::Rational& CurrentValue() const { return m_currentVal; }
+     bool FInErrorState()
+     {
+         return m_bError;

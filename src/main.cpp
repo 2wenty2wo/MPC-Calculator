@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     umask(0077);
     try {
         if (argc == 3 && std::strcmp(argv[1], "--self-test") == 0) return calculator_self_test(argv[2]);
-        if (argc == 3 && std::strcmp(argv[1], "--preview-calc") == 0) return calculator_preview(argv[2]);
+        if (auto code = run_calculator_tool(argc, argv)) return *code;
         auto options = parse_options(argc, argv, "calculator");
         switch (options.mode) {
         case Options::Mode::Run: {

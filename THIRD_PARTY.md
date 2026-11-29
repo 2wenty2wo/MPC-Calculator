@@ -9,4 +9,7 @@
   pinned release into `build/deps/JUCE`.
 - [CalcManager](https://github.com/microsoft/calculator) from Microsoft
   Calculator, Copyright (c) Microsoft Corporation, MIT. The notice is in
-  [licenses/CalcManager-MIT.txt](licenses/CalcManager-MIT.txt).
+  [licenses/CalcManager-MIT.txt](licenses/CalcManager-MIT.txt) and ships
+  in the release ZIP. Pinned commit `79e1ac53bba690cdf930e5dcd6ed9dbc4cbfb128`.
+  The app's dependency setup applies Linux header compatibility changes
+  and exposes exact engine values for tape recall and replay.
