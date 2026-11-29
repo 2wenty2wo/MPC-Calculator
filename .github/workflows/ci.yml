@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  arm64:
+    name: Build and test arm64 release
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      CALCULATOR_BUILD_AS_HOST: '1'
+      CALCULATOR_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Cache pinned dependencies
+        uses: actions/cache@v5
+        with:
+          path: build/deps
+          key: arm64-deps-${{ hashFiles('tools/dependencies.py', 'base/tools/dependencies.py', 'src/*/dependencies.py', 'src/calculator/calcmanager-state.patch') }}
+
+      - name: Build, test and package
+        shell: bash
+        run: |
+          ./release.sh "v0.0.0-ci.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          for preview in build/preview-calc{,-shift,-history,-error,-settings,-power}.png; do
+            test -s "$preview"
+          done
+
+      - name: Upload release and previews
+        uses: actions/upload-artifact@v7
+        with:
+          name: mpc-calculator-arm64
+          if-no-files-found: error
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+            build/preview-calc.png
+            build/preview-calc-shift.png
+            build/preview-calc-history.png
+            build/preview-calc-error.png
+            build/preview-calc-settings.png
+            build/preview-calc-power.png

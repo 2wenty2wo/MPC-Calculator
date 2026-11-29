@@ -1,5 +1,7 @@
 # MPC Calculator
 
+[![CI](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml)
+
 Standalone calculator for the Akai MPC Sample. The release supports stock
 autorun, SampleBoot and MP Selector. See [release/README.txt](release/README.txt)
 for card setup and firmware requirements.
