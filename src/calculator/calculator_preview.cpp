@@ -2,37 +2,50 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "calculator/calculator_app.h"
 #include "runtime/screen.h"
-#include <cstdio>
 #include <cstring>
-#include <optional>
-#include <string>
+#include <filesystem>
 
-int write_calculator_preview(const std::string& png_path) {
-    Calculator calc;
-    // Mid-expression so both lines paint: 2 + 3 × 4, with memory set.
-    calc.press(Calculator::Key::D2);
-    calc.press(Calculator::Key::Add);
-    calc.press(Calculator::Key::D3);
-    calc.press(Calculator::Key::Mul);
-    calc.press(Calculator::Key::D4);
-    calc.press(Calculator::Key::MemPlus);
-
-    CalculatorView view;
-    std::snprintf(view.result, sizeof view.result, "%s", calc.result());
-    std::snprintf(view.expression, sizeof view.expression, "%s", calc.expression());
-    view.has_memory = calc.has_memory();
-    view.viewing_tape = calc.viewing_tape();
-    view.tape_index = calc.tape_index();
-    view.tape_count = calc.tape_count();
-    view.decimals = calc.decimals();
-    view.error = calc.error();
-
+namespace {
+void capture(const std::filesystem::path& destination, const CalculatorView& view, const juce::Typeface::Ptr& face) {
     juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
     {
-        juce::Graphics g(image);
-        draw_calculator_page(g, load_typeface(), view);
+        juce::Graphics graphics(image);
+        draw_calculator_page(graphics, face, view);
     }
-    save_png(image, png_path);
+    save_png(image, destination.string());
+}
+} // namespace
+
+int write_calculator_preview(const std::string& png_path) {
+    const auto face = calculator_typeface();
+    CalculatorView view;
+    view.expression = "1,250 + 375.5 =";
+    view.result = "1,625.5";
+    view.saved = "1,250";
+    view.history_count = 4;
+    view.history = {{{"500 × 2 =", "1,000"}, {"1,000 + 250 =", "1,250"},
+                     {"1,250 + 375.5 =", "1,625.5"}, {"1,625.5 ÷ 5 =", "325.1"}}};
+    const std::filesystem::path destination(png_path);
+    auto variant = [&](const char* name) {
+        return destination.parent_path() / (destination.stem().string() + name + ".png");
+    };
+
+    capture(destination, view, face);
+    view.page = CalculatorPage::Shift;
+    capture(variant("-shift"), view, face);
+    view.page = CalculatorPage::History;
+    view.history_index = 2;
+    capture(variant("-history"), view, face);
+    view.page = CalculatorPage::Error;
+    view.expression = "1,625.5 ÷ 0 =";
+    view.error = "Cannot divide by 0";
+    view.decimals = 2;
+    capture(variant("-error"), view, face);
+    view.page = CalculatorPage::Settings;
+    view.settings.layout = PadLayout::Calculator;
+    capture(variant("-settings"), view, face);
+    view.page = CalculatorPage::Power;
+    capture(variant("-power"), view, face);
     return 0;
 }
 

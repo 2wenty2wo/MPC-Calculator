@@ -104,6 +104,8 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual({path.removeprefix(prefix) for path in archive.namelist() if path.startswith(prefix)},
                              expected | {"SHA256SUMS"})
             self.assertEqual(archive.read(prefix + "name"), b"MPC Calculator\n")
+            self.assertEqual(archive.read(prefix + "caption"), b"Press Power, then Exit\n")
+            self.assertIn(b"SIL OPEN FONT LICENSE", archive.read("licenses/JetBrainsMono-OFL.txt"))
             self.assertEqual(archive.read(prefix + "akai"), b"1.3.0.12\n1.4.0.7\n1.4.0.8\n")
             self.assertEqual(archive.read(prefix + "sample-base"), self.binary.read_bytes())
             lines = archive.read(prefix + "SHA256SUMS").decode().splitlines()
@@ -147,6 +149,9 @@ class ReleaseTests(unittest.TestCase):
         stage = self.root / "stage in RAM"
         stage.mkdir()
         (stage / "fakes").mkdir()
+        card = stage / "card with spaces"
+        own_folder = card / "firmware/mpc-calculator"
+        own_folder.mkdir(parents=True)
         digest = "473fb7260e597e61cc55d9d30595eb9d9aa1304ff1b88960e633ad19457dc91a"
         scripts = {
             "run.sh": self.collect()["firmware/mpc-calculator/run.sh"],
@@ -157,6 +162,8 @@ if [ "$1" = --self-test ]; then
     exit "$SELF_TEST"
 fi
 [ "$1 $2 $3" = '--app calculator --runtime-dir' ] && [ -d "$4" ] && [ ! -e "$4/test.wav" ] || exit 99
+[ "$(cat sd-folder)" = "$SETTINGS_FOLDER" ] || exit 98
+echo saved > "$SETTINGS_FOLDER/.mpc-calculator-settings"
 echo calculator >> calls
 exit "$APP_STATUS"
 ''',
@@ -186,14 +193,21 @@ fi
             with self.subTest(label=label):
                 calls = stage / "calls"
                 calls.unlink(missing_ok=True)
+                settings = own_folder / ".mpc-calculator-settings"
+                settings.unlink(missing_ok=True)
                 sums.write_bytes(manifest.encode())
-                result = subprocess.run(["sh", "-c", 'PATH="./fakes:$PATH" exec sh ./run.sh "/card with spaces" log'],
+                result = subprocess.run(["sh", "-c",
+                                         'card="$PWD/card with spaces"; export SETTINGS_FOLDER="$card/firmware/mpc-calculator"; '
+                                         'PATH="./fakes:$PATH" exec sh ./run.sh "$card" log'],
                                         cwd=stage, capture_output=True, text=True, timeout=10,
                                         env={**os.environ, "FIRMWARE": firmware, "SELF_TEST": str(self_test),
                                              "APP_STATUS": str(app_status)})
                 self.assertEqual(result.returncode, expected_status, result.stdout + result.stderr)
                 self.assertEqual(calls.read_text().splitlines() if calls.exists() else [], expected_calls)
                 self.assertFalse((stage / "runtime").exists())
+                self.assertFalse((stage / "sd-folder").exists())
+                self.assertEqual(settings.exists(), "calculator" in expected_calls)
+                self.assertFalse((card / ".mpc-calculator-settings").exists())
 
     def test_nothing_private_ships(self):
         files = self.collect()

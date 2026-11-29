@@ -11,12 +11,19 @@ for card setup and firmware requirements.
 | Pads 1–4 / 5–8 / 9–12 / 13–16 | `1 2 3 4` / `5 6 7 8` / `9 0 . =` / `+ − × ÷` |
 | Erase / Shift+Erase | Delete / AC |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
-| Top left / middle / right | M+ / M− / MR. Shift+top right clears memory. |
-| Shift + pads 14 / 16 / 15 / 10 | ± / % / √ / 00 |
-| Turn wheel / K1 | History tape / display decimals (FLOAT or 0–6) |
+| Top left / middle / right | Save + / Save − / Recall. Shift changes the outside buttons to Settings and Forget. |
+| Hold Shift | See Sign, Root, Percent and 00 on the active pad layout. |
+| Turn wheel / K1 | History / display decimals (Auto or 0–6) |
+| Tap Power | Select Exit, Turn off, or Cancel. Confirm with Equals or the wheel push. |
 
-Press Equals while viewing the tape to recall a result. Push the wheel to
-leave the calculator. Standard mode evaluates as you enter operators, so
+Press Equals or push the wheel while viewing History to reuse an answer.
+Settings lets you choose the MPC or Calculator pad layout, click sound
+and pad brightness. Turn the wheel to select a setting. Change it with
+K1, Minus, Plus, or the wheel push. Card launches save these settings in
+the calculator's folder. Any key clears an error. A digit starts a fresh
+number, and Undo can back out the operation that failed.
+
+Standard mode evaluates as you enter operators, so
 `2 + 3 × 4 = 20`. Undo steps through up to 32 actions within a calculation.
 AC keeps memory and tape and starts a new undo window. If replay history
 exceeds 128 actions, undo pauses until the next AC.
@@ -25,8 +32,8 @@ exceeds 128 actions, undo pauses until the next AC.
 
 1. Run `git submodule update --init`.
 2. Run `./build.sh` with Docker. It creates `build/mpc-calculator` and
-   `build/preview-calc.png`.
-3. Run `./release.sh v0.1.0` from a clean checkout to build the ZIP in `dist/`.
+   `build/preview-calc.png` plus Shift, History, Error, Settings and Power previews.
+3. Run `./release.sh v0.2.0` from a clean checkout to build the ZIP in `dist/`.
 
 The device helper uses sample-base's commands and defaults to Calculator.
 Run `python3 device.py --help` for the command list.

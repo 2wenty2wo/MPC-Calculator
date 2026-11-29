@@ -26,7 +26,7 @@ Stock autorun
    whose files changed.
 3. Put the card in the MPC and switch it on. The stock app starts first.
    On firmware 1.4 it asks whether to run the card's autorun script:
-   press Yes. The calculator opens. Push the wheel to return to stock.
+   press Yes. The calculator opens. Tap Power, then choose Exit to return to stock.
 4. To uninstall, remove the calculator's "autorun" folder and "autorun.sh"
    from the card, then restore any files you moved in step 1.
 
@@ -36,8 +36,9 @@ SampleBoot
 1. On a card with SampleBoot installed, copy the ZIP's "autorun" folder
    into "autorun/mods" and rename the copied folder "mpc-calculator".
    Keep SampleBoot's top-level files.
-2. Start SampleBoot and choose MPC Calculator. Push the wheel to return
-   to the stock app. Restart the MPC to open the SampleBoot menu again.
+2. Start SampleBoot and choose MPC Calculator. Tap Power, then choose Exit
+   to return to the stock app. Power the MPC off and on to open the
+   SampleBoot menu again.
 3. To uninstall, remove "autorun/mods/mpc-calculator".
 
 
@@ -49,7 +50,8 @@ documented as tested on Akai firmware 1.4.0.8.
 1. On a card with MP Selector installed, copy only the ZIP's
    "firmware/mpc-calculator" folder into the card's "firmware" folder.
    You can also import the original ZIP from MP Selector's Add Firmware page.
-2. Open MPC Calculator from Cover Flow. Push the wheel to return to Cover Flow.
+2. Open MPC Calculator from Cover Flow. Tap Power, then choose Exit to
+   return to Cover Flow.
 3. To uninstall, remove "firmware/mpc-calculator".
 
 
@@ -57,6 +59,13 @@ Reporting problems
 ------------------
 Include your firmware version, launcher, what happened, and the version
 line below. Check the folder placement for your launcher above.
+
+Settings are saved inside the calculator's own card folder. A short Power
+press opens the app's menu. Choose Turn off to shut the MPC down after the
+calculator releases the hardware. The app waits for system shutdown to
+begin before exiting. If shutdown does not begin within five seconds,
+the app exits and its launcher takes over. Other Power key handlers on
+firmware 1.4 have not been verified on hardware.
 
 
 Version and source

@@ -5,9 +5,12 @@
 #include "calculator/calculator_app.h"
 #include "runtime/session.h"
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -202,7 +205,7 @@ static void fixed_decimals_preserve_grouping_and_scientific_notation() {
     assert(c.result() == scientific);
     c.scroll_tape(1);
     c.set_decimals(2);
-    assert(c.viewing_tape() && std::string(c.expression()).find("TAPE") == 0);
+    assert(c.viewing_tape() && std::string(c.expression()).find("History") == 0);
 }
 
 static void engine_error_messages_and_recovery() {
@@ -249,13 +252,206 @@ static void keys_are_safe_across_engine_modes() {
             c.press(Key(key));
             assert(c.result()[0] != '\0');
             const auto pressed = Key(key);
-            if (was_error && pressed != Key::AllClear && pressed != Key::Backspace && pressed != Key::Undo)
-                assert(c.error());
+            if (was_error && pressed != Key::Undo)
+                assert(!c.error());
         }
     }
     Calculator c;
     tap(c, {Key::D2, Key::Add, Key::D3, Key::Equals, Key::Backspace});
     num(c, "5", "backspace after equals leaves a computed result");
+}
+
+static void button(CalculatorApp& app, SurfaceButton key, bool pressed = true) {
+    SurfaceEvent event {};
+    event.input = {SurfaceInput::Kind::Button, uint8_t(key), pressed};
+    app.surface(event);
+}
+
+static void control(CalculatorApp& app, SurfaceControl key, int delta, uint8_t value = 0) {
+    SurfaceEvent event {};
+    event.input = {SurfaceInput::Kind::Control, uint8_t(key), false, value, delta};
+    app.surface(event);
+}
+
+static void pad(CalculatorApp& app, int n) {
+    SurfaceEvent event {};
+    event.pad = n;
+    event.midi.status = 0x90;
+    event.midi.value = 127;
+    app.surface(event);
+}
+
+struct Scratch {
+    std::filesystem::path folder;
+    Scratch() {
+        char path[] = "build/calculator-test.XXXXXX";
+        auto* created = mkdtemp(path);
+        assert(created);
+        folder = created;
+    }
+    ~Scratch() { std::filesystem::remove_all(folder); }
+};
+
+static void both_pad_layouts_and_shift_labels() {
+    constexpr std::array<Key, 16> expected_mpc {
+        Key::D1,Key::D2,Key::D3,Key::D4, Key::D5,Key::D6,Key::D7,Key::D8,
+        Key::D9,Key::D0,Key::Dot,Key::Equals, Key::Add,Key::Sub,Key::Mul,Key::Div
+    };
+    constexpr std::array<Key, 16> expected_calculator {
+        Key::D0,Key::Dot,Key::Equals,Key::Add, Key::D1,Key::D2,Key::D3,Key::Sub,
+        Key::D4,Key::D5,Key::D6,Key::Mul, Key::D7,Key::D8,Key::D9,Key::Div
+    };
+    for (unsigned i = 0; i < 16; ++i) {
+        assert(calculator_pad_key(PadLayout::Mpc, i) == expected_mpc[i]);
+        assert(calculator_pad_key(PadLayout::Calculator, i) == expected_calculator[i]);
+    }
+    for (auto layout : {PadLayout::Mpc, PadLayout::Calculator}) {
+        unsigned modified = 0;
+        for (unsigned i = 0; i < 16; ++i) {
+            const auto key = calculator_pad_key(layout, i);
+            const auto shifted = shifted_calculator_key(key);
+            if (shifted == key) continue;
+            const char* want = key == Key::D0 ? "00" : key == Key::Sub ? "± Sign"
+                             : key == Key::Mul ? "√ Root" : "% Percent";
+            assert(std::strcmp(calculator_key_label(shifted), want) == 0);
+            ++modified;
+        }
+        assert(modified == 4);
+    }
+}
+
+static void settings_edit_and_round_trip() {
+    Scratch scratch;
+    auto file = scratch.folder / "settings";
+    Session session;
+    CalculatorApp app(file);
+    app.attach(session);
+    assert(app.view().settings.layout == PadLayout::Mpc);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Settings);
+    button(app, SurfaceButton::WheelPush);
+    assert(app.view().settings.layout == PadLayout::Calculator);
+    control(app, SurfaceControl::Wheel, 1);
+    control(app, SurfaceControl::K1, 0);
+    control(app, SurfaceControl::Wheel, 1);
+    button(app, SurfaceButton::Plus);
+    app.flush_settings();
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().page == CalculatorPage::Main);
+
+    Session restored_session;
+    CalculatorApp restored(file);
+    restored.attach(restored_session);
+    const auto settings = restored.view().settings;
+    assert(settings.layout == PadLayout::Calculator && !settings.click);
+    assert(settings.brightness == CalculatorSettings::Brightness::Bright);
+    pad(restored, 4);
+    assert(restored.view().result == "1");
+    AudioBlock input {}, output {};
+    restored.render(input, output);
+    assert(output == input);
+    assert(!save_calculator_settings(scratch.folder / "missing" / "settings", settings));
+    std::ofstream(file) << "v1: garbage\n";
+    assert(load_calculator_settings(file).layout == PadLayout::Mpc);
+}
+
+static void error_keys_start_fresh_and_preserve_memory() {
+    Calculator c;
+    tap(c, {Key::D5, Key::MemPlus, Key::AllClear, Key::D1, Key::Div, Key::D0, Key::Equals});
+    assert(c.error() && std::string(c.error_message()) == "Cannot divide by 0");
+    c.press(Key::D7);
+    num(c, "7", "digit starts fresh after an error");
+    tap(c, {Key::Div, Key::D0, Key::Equals, Key::Add});
+    num(c, "0", "operator just clears an error");
+    assert(std::string(c.expression()).empty() && std::string(c.saved_number()) == "5");
+    tap(c, {Key::D1, Key::Sign, Key::Sqrt, Key::Undo});
+    num(c, "-1", "undo backs out the failing operation");
+}
+
+static void history_selection_reuses_or_closes() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    assert(app.claims_wheel_push());
+    for (int n : {0, 12, 1, 11}) pad(app, n);  // 1 + 2 = 3
+    pad(app, 3);
+    control(app, SurfaceControl::Wheel, 1);
+    auto history = app.view();
+    assert(history.page == CalculatorPage::History && history.history_count == 1);
+    assert(history.history[0].result == "3" && !history.history[0].expression.empty());
+    pad(app, 5);
+    assert(app.view().page == CalculatorPage::Main && app.view().result == "4");
+    control(app, SurfaceControl::Wheel, 1);
+    button(app, SurfaceButton::WheelPush);
+    assert(app.view().result == "3" && app.view().page == CalculatorPage::Main && !app.finished());
+    control(app, SurfaceControl::Wheel, 1);
+    pad(app, 11);
+    assert(app.view().result == "3" && app.view().page == CalculatorPage::Main);
+}
+
+static void power_menu_actions_and_mock_systemctl() {
+    Scratch scratch;
+    auto program = std::filesystem::absolute(scratch.folder / "systemctl");
+    auto calls = program.string() + ".calls";
+    std::ofstream(program) << R"(#!/bin/sh
+printf '%s\n' "$*" >> "$0.calls"
+if [ -e "$0.refuse" ]; then exit 9; fi
+if [ -e "$0.hang" ]; then exec sleep 30; fi
+if [ "$1" = is-system-running ]; then
+    if [ -e "$0.never" ] || [ ! -e "$0.asked" ]; then
+        : > "$0.asked"
+        echo running
+    else
+        echo stopping
+        exit 1
+    fi
+fi
+)";
+    std::filesystem::permissions(program, std::filesystem::perms::owner_all);
+
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    app.power_pressed();
+    assert(app.view().page == CalculatorPage::Power);
+    control(app, SurfaceControl::Wheel, 2);
+    pad(app, 11);
+    assert(app.view().page == CalculatorPage::Main && !app.finished() && app.view().history_count == 0);
+    app.power_pressed();
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().page == CalculatorPage::Main);
+    app.power_pressed();
+    button(app, SurfaceButton::WheelPush);
+    assert(app.finished() && app.exit_action() == CalculatorExit::Exit);
+    assert(finish_calculator_session(0, app.exit_action(), program.c_str()) == 0);
+    assert(!std::filesystem::exists(calls));
+
+    Session other_session;
+    CalculatorApp other;
+    other.attach(other_session);
+    other.power_pressed();
+    control(other, SurfaceControl::Wheel, 1);
+    button(other, SurfaceButton::WheelPush);
+    assert(other.finished() && other.exit_action() == CalculatorExit::TurnOff);
+    assert(!std::filesystem::exists(calls));
+    assert(finish_calculator_session(0, other.exit_action(), program.c_str()) == 0);
+    std::ifstream file(calls);
+    std::string args{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    assert(args == "--no-block poweroff\nis-system-running\nis-system-running\n");
+
+    std::ofstream(program.string() + ".never").put('1');
+    const auto deadline_test = std::chrono::steady_clock::now();
+    assert(finish_calculator_session(0, other.exit_action(), program.c_str()) == 0);
+    assert(std::chrono::steady_clock::now() - deadline_test < std::chrono::seconds(7));
+    std::ofstream(program.string() + ".refuse").put('1');
+    assert(finish_calculator_session(0, other.exit_action(), program.c_str()) == 0);
+    std::filesystem::remove(program.string() + ".refuse");
+    std::ofstream(program.string() + ".hang").put('1');
+    const auto hang_test = std::chrono::steady_clock::now();
+    assert(finish_calculator_session(0, other.exit_action(), program.c_str()) == 0);
+    assert(std::chrono::steady_clock::now() - hang_test < std::chrono::seconds(7));
 }
 
 int main(int argc, char** argv) {
@@ -272,6 +468,11 @@ int main(int argc, char** argv) {
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},
         {"keys_in_engine_modes", keys_are_safe_across_engine_modes},
+        {"pad_layouts_and_shift_labels", both_pad_layouts_and_shift_labels},
+        {"settings_persistence", settings_edit_and_round_trip},
+        {"error_keys_start_fresh", error_keys_start_fresh_and_preserve_memory},
+        {"history_selection", history_selection_reuses_or_closes},
+        {"power_menu_systemctl", power_menu_actions_and_mock_systemctl},
     };
     for (auto [name, run] : regressions) {
         if (argc > 1 && std::strcmp(name, argv[1]) != 0) continue;

@@ -20,8 +20,10 @@ int main(int argc, char** argv) {
         switch (options.mode) {
         case Options::Mode::Run: {
             if (options.app != "calculator") throw std::runtime_error("Unknown app: " + options.app);
-            CalculatorApp app;
-            return run_app(app, options);
+            CalculatorApp app(calculator_settings_path());
+            const int result = run_app(app, options);
+            app.flush_settings();
+            return finish_calculator_session(result, app.exit_action());
         }
         case Options::Mode::Control: return send_control_command(options.runtime, options.command);
         case Options::Mode::ControlStream: return stream_control_commands(options.runtime);

@@ -13,3 +13,7 @@
   in the release ZIP. Pinned commit `79e1ac53bba690cdf930e5dcd6ed9dbc4cbfb128`.
   The app's dependency setup applies Linux header compatibility changes
   and exposes exact engine values for tape recall and replay.
+- [JetBrains Mono 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304),
+  JetBrains s.r.o., SIL Open Font License 1.1. The pinned, SHA-256-verified
+  Regular TTF is embedded in the calculator binary. The licence ships in
+  [licenses/JetBrainsMono-OFL.txt](licenses/JetBrainsMono-OFL.txt).

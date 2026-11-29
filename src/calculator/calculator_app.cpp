@@ -1,54 +1,35 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "calculator/calculator_app.h"
-#include "runtime/screen.h"
+#include "drivers/power_button.h"
 #include "surface/led_colours.h"
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstring>
+#include <utility>
 
 namespace {
+using K = Calculator::Key;
 constexpr double full_scale = 2147483647.0;
 
-// Pad index 0..15 → calculator key (unshifted).
-Calculator::Key pad_key(unsigned pad) {
-    static constexpr Calculator::Key keys[16] = {
-        Calculator::Key::D1, Calculator::Key::D2, Calculator::Key::D3, Calculator::Key::D4,
-        Calculator::Key::D5, Calculator::Key::D6, Calculator::Key::D7, Calculator::Key::D8,
-        Calculator::Key::D9, Calculator::Key::D0, Calculator::Key::Dot, Calculator::Key::Equals,
-        Calculator::Key::Add, Calculator::Key::Sub, Calculator::Key::Mul, Calculator::Key::Div,
-    };
-    return keys[pad & 15];
-}
-
-Calculator::Key shift_pad_key(unsigned pad) {
-    // Shift − = ±, Shift ÷ = %, Shift × = √, Shift 0 = 00.
-    switch (pad) {
-    case 13: return Calculator::Key::Sign;       // − pad
-    case 15: return Calculator::Key::Percent;    // ÷ pad
-    case 14: return Calculator::Key::Sqrt;       // × pad
-    case 9:  return Calculator::Key::DoubleZero; // 0 pad
-    default: return pad_key(pad);
+std::optional<K> button_key(SurfaceButton button, bool shifted) {
+    switch (button) {
+    case SurfaceButton::Erase: return shifted ? K::AllClear : K::Backspace;
+    case SurfaceButton::NoteRepeat: return K::Equals;
+    case SurfaceButton::Minus: return K::Undo;
+    case SurfaceButton::Plus: return K::Redo;
+    case SurfaceButton::TopLeft: return K::MemPlus;
+    case SurfaceButton::TopMiddle: return K::MemMinus;
+    case SurfaceButton::TopRight: return shifted ? K::MemClear : K::MemRecall;
+    default: return std::nullopt;
     }
-}
-
-CalculatorView snapshot(const Calculator& calc) {
-    CalculatorView view;
-    std::snprintf(view.result, sizeof view.result, "%s", calc.result());
-    std::snprintf(view.expression, sizeof view.expression, "%s", calc.expression());
-    view.has_memory = calc.has_memory();
-    view.viewing_tape = calc.viewing_tape();
-    view.tape_index = calc.tape_index();
-    view.tape_count = calc.tape_count();
-    view.decimals = calc.decimals();
-    view.error = calc.error();
-    return view;
 }
 } // namespace
 
+CalculatorApp::CalculatorApp(std::filesystem::path settings_path)
+    : settings_file(std::move(settings_path)), settings(load_calculator_settings(settings_file)) {}
+
 void CalculatorApp::click() {
-    clicks.fetch_add(1, std::memory_order_relaxed);
+    if (settings.click) clicks.fetch_add(1, std::memory_order_relaxed);
 }
 
 void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
@@ -68,134 +49,195 @@ void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
     }
 }
 
-void CalculatorApp::handle_pad(unsigned pad, bool down) {
-    if (!down) return;
-    Calculator::Key key = shift_held.load(std::memory_order_relaxed) ? shift_pad_key(pad) : pad_key(pad);
-    {
-        std::lock_guard<std::mutex> hold(calc_lock);
-        calc.press(key);
-    }
-    click();
-}
-
-void CalculatorApp::handle_button(SurfaceButton button, bool pressed) {
-    if (button == SurfaceButton::Shift) {
-        shift_held.store(pressed, std::memory_order_relaxed);
+// Input handlers run with calc_lock held.
+void CalculatorApp::handle_pad(unsigned pad) {
+    const auto key = calculator_pad_key(settings.layout, pad);
+    if (menu == CalculatorPage::Power) {
+        if (key == K::Equals) choose_power(power_row);
         return;
     }
-    if (!pressed) return;
-
-    Calculator::Key key {};
-    bool known = true;
-    switch (button) {
-    case SurfaceButton::Erase:
-        key = shift_held.load(std::memory_order_relaxed) ? Calculator::Key::AllClear : Calculator::Key::Backspace;
-        break;
-    case SurfaceButton::NoteRepeat:
-        key = Calculator::Key::Equals;
-        break;
-    case SurfaceButton::Minus:
-        key = Calculator::Key::Undo;
-        break;
-    case SurfaceButton::Plus:
-        key = Calculator::Key::Redo;
-        break;
-    case SurfaceButton::TopLeft:
-        key = Calculator::Key::MemPlus;
-        break;
-    case SurfaceButton::TopMiddle:
-        key = Calculator::Key::MemMinus;
-        break;
-    case SurfaceButton::TopRight:
-        key = shift_held.load(std::memory_order_relaxed) ? Calculator::Key::MemClear : Calculator::Key::MemRecall;
-        break;
-    default:
-        known = false;
-        break;
-    }
-    if (!known) return;
-    {
-        std::lock_guard<std::mutex> hold(calc_lock);
-        calc.press(key);
-    }
+    if (menu != CalculatorPage::Main || finished()) return;
+    calc.press(shift_held.load(std::memory_order_relaxed) ? shifted_calculator_key(key) : key);
     click();
 }
 
-void CalculatorApp::handle_control(const SurfaceInput& input) {
-    if (is_control(input, SurfaceControl::Wheel) && input.delta != 0) {
-        std::lock_guard<std::mutex> hold(calc_lock);
-        calc.scroll_tape(input.delta);
+void CalculatorApp::change_setting(int value, bool absolute) {
+    const int values = settings_row == 2 ? 3 : 2;
+    const int old = settings_row == 0 ? int(settings.layout)
+                  : settings_row == 1 ? int(settings.click) : int(settings.brightness);
+    const int next = absolute ? std::clamp(value, 0, 127) * values / 128 : (old + value + values) % values;
+    if (next == old) return;
+    if (settings_row == 0) settings.layout = PadLayout(next);
+    else if (settings_row == 1) settings.click = next != 0;
+    else settings.brightness = CalculatorSettings::Brightness(next);
+    settings_dirty = true;
+    click();
+}
+
+void CalculatorApp::choose_power(int row) {
+    if (row == 2) {
+        menu = before_power;
+    } else {
+        exit_.store(row == 0 ? CalculatorExit::Exit : CalculatorExit::TurnOff, std::memory_order_relaxed);
+    }
+}
+
+void CalculatorApp::handle_button(SurfaceButton button) {
+    if (menu == CalculatorPage::Power) {
+        if (button == SurfaceButton::TopLeft) choose_power(2);
+        else if (button == SurfaceButton::WheelPush || button == SurfaceButton::NoteRepeat) choose_power(power_row);
+        else if (button == SurfaceButton::Minus || button == SurfaceButton::Plus)
+            power_row = std::clamp(power_row + (button == SurfaceButton::Minus ? -1 : 1), 0, 2);
+        return;
+    }
+    if (menu == CalculatorPage::Settings) {
+        if (button == SurfaceButton::TopLeft) menu = CalculatorPage::Main;
+        else if (button == SurfaceButton::Minus || button == SurfaceButton::Plus || button == SurfaceButton::WheelPush)
+            change_setting(button == SurfaceButton::Minus ? -1 : 1, false);
+        return;
+    }
+
+    if (calc.viewing_tape()) {
+        if (button == SurfaceButton::WheelPush || button == SurfaceButton::NoteRepeat) calc.press(K::Equals);
+        else calc.close_tape();
         click();
         return;
     }
-    if (is_control(input, SurfaceControl::K1)) {
-        // Map absolute CC 0..127 across FLOAT + 0..6 (8 steps).
-        int step = int(input.value) * 8 / 128;
-        if (step > 7) step = 7;
-        int mode = step == 0 ? -1 : step - 1;
-        std::lock_guard<std::mutex> hold(calc_lock);
-        calc.set_decimals(mode);
+    const bool shifted = shift_held.load(std::memory_order_relaxed);
+    if (shifted && button == SurfaceButton::TopLeft && !calc.error()) {
+        menu = CalculatorPage::Settings;
+        settings_row = 0;
+        return;
+    }
+    if (auto key = button_key(button, shifted)) {
+        calc.press(*key);
+        click();
+    } else if (calc.error()) {
+        calc.press(K::Backspace);
+        click();
+    }
+}
+
+void CalculatorApp::handle_control(const SurfaceInput& input) {
+    if (is_control(input, SurfaceControl::Wheel) && input.delta) {
+        const int delta = std::clamp(input.delta, -2, 2);
+        if (menu == CalculatorPage::Power) power_row = std::clamp(power_row + delta, 0, 2);
+        else if (menu == CalculatorPage::Settings) settings_row = std::clamp(settings_row + delta, 0, 2);
+        else calc.scroll_tape(input.delta);
+    } else if (is_control(input, SurfaceControl::K1)) {
+        if (menu == CalculatorPage::Settings) change_setting(input.value, true);
+        else if (menu == CalculatorPage::Main) calc.set_decimals(int(input.value) * 8 / 128 - 1);
     }
 }
 
 void CalculatorApp::surface(const SurfaceEvent& event) {
     const auto& input = event.input;
-    // Keep Shift's physical state current even if a prompt consumes other keys.
     if (is_button(input, SurfaceButton::Shift)) {
-        handle_button(SurfaceButton::Shift, input.pressed);
+        shift_held.store(input.pressed, std::memory_order_relaxed);
+        if (input.pressed && !session().prompting.load()) {
+            std::lock_guard<std::mutex> hold(calc_lock);
+            if (menu == CalculatorPage::Main) {
+                if (calc.viewing_tape()) calc.close_tape();
+                else if (calc.error()) calc.press(K::Backspace);
+            }
+        }
         return;
     }
-    if (session().prompting.load()) return;
-    if (input.kind == SurfaceInput::Kind::Button)
-        handle_button(SurfaceButton(input.index), input.pressed);
+    if (session().prompting.load() || finished()) return;
+    std::lock_guard<std::mutex> hold(calc_lock);
+    if (input.kind == SurfaceInput::Kind::Button && input.pressed)
+        handle_button(SurfaceButton(input.index));
     else if (input.kind == SurfaceInput::Kind::Control)
         handle_control(input);
-    if (event.pad >= 0) {
-        unsigned kind = event.midi.status & 0xf0;
-        bool down = kind == 0x90 && event.midi.value != 0;
-        if (down || kind == 0x80 || kind == 0x90)
-            handle_pad(unsigned(event.pad), down);
+    else if (event.pad >= 0 && event.pad < 16 && (event.midi.status & 0xf0) == 0x90 && event.midi.value)
+        handle_pad(unsigned(event.pad));
+}
+
+void CalculatorApp::power_pressed() {
+    std::lock_guard<std::mutex> hold(calc_lock);
+    if (finished()) return;
+    if (menu == CalculatorPage::Power) {
+        choose_power(2);
+        return;
     }
+    before_power = menu;
+    menu = CalculatorPage::Power;
+    power_row = 0;
+}
+
+void CalculatorApp::service(Hardware& hardware) {
+    const auto presses = hardware.power.presses();
+    if (presses != power_presses) {
+        power_presses = presses;
+        power_pressed();
+    }
+    flush_settings();
+}
+
+void CalculatorApp::flush_settings() {
+    CalculatorSettings pending;
+    {
+        std::lock_guard<std::mutex> hold(calc_lock);
+        if (!settings_dirty) return;
+        pending = settings;
+        settings_dirty = false;
+    }
+    save_calculator_settings(settings_file, pending);
 }
 
 void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
-    uint32_t held = session().held.load();
-    const bool shifted = shift_held.load(std::memory_order_relaxed);
-    auto digit = led_colour::white(0.28f);
-    auto digit_held = led_colour::white(0.85f);
-    auto amber = led_colour::rgb(1.0f, 0.55f, 0.08f, 0.55f);
-    auto amber_held = led_colour::rgb(1.0f, 0.55f, 0.08f, 1.0f);
-    auto orange = led_colour::rgb(1.0f, 0.35f, 0.05f, 0.7f);
-    auto orange_held = led_colour::rgb(1.0f, 0.35f, 0.05f, 1.0f);
-    auto shift_hi = led_colour::rgb(0.3f, 0.85f, 1.0f, 0.7f);
-    auto shift_held_hi = led_colour::rgb(0.3f, 0.85f, 1.0f, 1.0f);
-
+    CalculatorSettings current;
+    {
+        std::lock_guard<std::mutex> hold(calc_lock);
+        current = settings;
+    }
+    const auto held = session().held.load();
+    const auto shifted = shift_held.load(std::memory_order_relaxed);
+    const float scale[] = {0.45f, 0.72f, 1.0f};
     for (unsigned pad = 0; pad < 16; ++pad) {
-        bool down = (held & (1u << pad)) != 0;
-        Rgb colour {};
-        if (pad <= 10) {
-            // Digits 1-9, 0, '.'
-            colour = down ? digit_held : digit;
-            if (shifted && pad == 9) colour = down ? shift_held_hi : shift_hi; // 00
-        } else if (pad == 11) {
-            colour = down ? orange_held : orange; // =
-        } else {
-            colour = down ? amber_held : amber; // ops
-            if (shifted && (pad == 13 || pad == 14 || pad == 15)) colour = down ? shift_held_hi : shift_hi;
-        }
+        const auto key = calculator_pad_key(current.layout, pad);
+        const bool down = (held & (1u << pad)) != 0;
+        const float level = scale[int(current.brightness)] * (down ? 1.0f : 0.50f);
+        const auto colour = shifted && shifted_calculator_key(key) != key ? led_colour::rgb(0.3f, 0.85f, 1.0f, level)
+                          : key == K::Equals ? led_colour::rgb(1.0f, 0.35f, 0.05f, level)
+                          : key >= K::Add ? led_colour::rgb(1.0f, 0.55f, 0.08f, level)
+                          : led_colour::white(level);
         lights.pad(pad, colour);
     }
-
     lights.button(SurfaceButton::Erase, ButtonLight::Dim);
     lights.button(SurfaceButton::NoteRepeat, ButtonLight::Dim);
 }
 
-void CalculatorApp::draw(juce::Graphics& g) {
-    if (!font) font = load_typeface();
+CalculatorView CalculatorApp::view() {
+    std::lock_guard<std::mutex> hold(calc_lock);
     CalculatorView view;
-    {
-        std::lock_guard<std::mutex> hold(calc_lock);
-        view = snapshot(calc);
+    view.page = menu;
+    if (menu == CalculatorPage::Main) {
+        if (calc.viewing_tape()) view.page = CalculatorPage::History;
+        else if (calc.error()) view.page = CalculatorPage::Error;
+        else if (shift_held.load(std::memory_order_relaxed)) view.page = CalculatorPage::Shift;
     }
-    draw_calculator_page(g, font, view);
+    view.result = calc.result();
+    view.expression = calc.expression();
+    view.saved = calc.saved_number();
+    view.error = calc.error_message();
+    view.settings = settings;
+    view.settings_row = settings_row;
+    view.power_row = power_row;
+    view.decimals = calc.decimals();
+    view.history_index = calc.tape_index();
+    view.history_count = calc.tape_count();
+    view.history_first = std::clamp(view.history_index - 2, 0, std::max(0, view.history_count - 4));
+    if (view.page == CalculatorPage::History) {
+        for (int row = 0; row < 4 && row + view.history_first < view.history_count; ++row) {
+            const int index = row + view.history_first;
+            view.history[row] = {calc.tape_expression_at(index), calc.tape_at(index)};
+        }
+    }
+    return view;
+}
+
+void CalculatorApp::draw(juce::Graphics& g) {
+    if (!font) font = calculator_typeface();
+    draw_calculator_page(g, font, view());
 }

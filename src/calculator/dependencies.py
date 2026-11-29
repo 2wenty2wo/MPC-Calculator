@@ -2,14 +2,30 @@
 # Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 """Fetch pinned Microsoft Calculator CalcManager into ignored build/deps/."""
 from pathlib import Path
+import hashlib
 import subprocess
+from urllib.request import urlopen
 
 # microsoft/calculator main tip as of spike (Harden snapshot replay #2511).
 CALCULATOR_REVISION = "79e1ac53bba690cdf930e5dcd6ed9dbc4cbfb128"
+FONT_REVISION = "cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9"
+FONT_SHA256 = "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
 
 
 def prepare(root):
     root = Path(root)
+    font = root / "build/deps/jetbrains-mono/JetBrainsMono-Regular.ttf"
+    if not font.is_file():
+        url = f"https://raw.githubusercontent.com/JetBrains/JetBrainsMono/{FONT_REVISION}/fonts/ttf/{font.name}"
+        with urlopen(url, timeout=30) as response:
+            data = response.read(1048576)
+        if hashlib.sha256(data).hexdigest() != FONT_SHA256:
+            raise RuntimeError("JetBrains Mono SHA-256 mismatch")
+        font.parent.mkdir(parents=True, exist_ok=True)
+        font.write_bytes(data)
+    elif hashlib.sha256(font.read_bytes()).hexdigest() != FONT_SHA256:
+        raise RuntimeError("JetBrains Mono SHA-256 mismatch")
+
     path = root / "build/deps/calculator"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -3,81 +3,260 @@
 #include "calculator/calculator_app.h"
 #include "runtime/screen.h"
 #include <algorithm>
-#include <cstdio>
-#include <cstring>
+#include <cstdint>
+
+extern "C" {
+extern const unsigned char calculator_font_start[] __attribute__((weak));
+extern const unsigned char calculator_font_end[] __attribute__((weak));
+}
+
+juce::Typeface::Ptr calculator_typeface() {
+    const auto start = reinterpret_cast<uintptr_t>(calculator_font_start);
+    const auto end = reinterpret_cast<uintptr_t>(calculator_font_end);
+    if (start && end > start) {
+        if (auto face = juce::Typeface::createSystemTypefaceFor(calculator_font_start, end - start)) return face;
+    }
+    return load_typeface();
+}
 
 namespace {
-// Copied from demos/ui.h colours — apps must not include demos/.
-const juce::Colour background {0xff10151b}, text {0xfff0f1eb}, muted {0xff98a7b5},
-    mint {0xff8de0bd}, amber {0xfff0c674}, panel {0xff1b232b}, rule {0xff30404b},
-    red {0xffff6b6b};
+using Page = CalculatorPage;
+using K = Calculator::Key;
+const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, blue {0xff36b2ff},
+    crimson {0xffe2134b}, charcoal {0xff2e2e33}, interior {0xff1b1b1e}, amber {0xff8d6700},
+    track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880}, teal {0xff00ffa7},
+    error_fill {0xff3a0513}, orange {0xffff8000}, orange_fill {0xff683b10};
 
-void label(juce::Graphics& g, juce::Typeface::Ptr font, const juce::String& value,
+void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,
            int x, int y, int w, int h, float size, juce::Colour colour,
-           juce::Justification justification = juce::Justification::centredLeft) {
-    constexpr float smallest = 13;
-    g.setColour(colour);
-    g.setFont(juce::Font(juce::FontOptions(font).withHeight(std::max(size, smallest))));
-    g.drawText(value, x, y, w, h, justification, false);
-}
-
-void soft_key(juce::Graphics& g, juce::Typeface::Ptr font, int index,
-              const juce::String& title, const juce::String& value) {
-    int x = 8 + index * 104;
-    g.setColour(panel);
-    g.fillRoundedRectangle(float(x), 6, 96, 38, 5);
-    label(g, font, title, x + 10, 8, 82, 14, 10, muted);
-    label(g, font, value, x + 10, 22, 82, 20, 17, text);
-}
-
-// Shrink a right-aligned result string until it fits `max_width` pixels.
-float fit_height(juce::Typeface::Ptr font, const juce::String& value, int max_width, float want) {
-    float h = want;
-    while (h > 18) {
-        juce::Font f(juce::FontOptions(font).withHeight(h));
-        if (juce::GlyphArrangement::getStringWidth(f, value) <= max_width) return h;
-        h -= 2;
+           juce::Justification alignment = juce::Justification::centredLeft, float minimum = 0.0f) {
+    if (value.empty()) return;
+    const auto text = juce::String::fromUTF8(value.c_str());
+    auto font = juce::Font(juce::FontOptions(face).withHeight(size));
+    while (minimum > 0 && size > minimum && juce::GlyphArrangement::getStringWidth(font, text) > w) {
+        size -= 1;
+        font.setHeight(size);
     }
-    return 18;
+    g.setColour(colour);
+    g.setFont(font);
+    g.drawText(text, x, y, w, h, alignment, true);
+}
+
+void box(juce::Graphics& g, int x, int y, int w, int h, juce::Colour fill, juce::Colour outline) {
+    g.setColour(fill);
+    g.fillRect(x, y, w, h);
+    g.setColour(outline);
+    g.drawRect(x, y, w, h);
+}
+
+void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, const char* value,
+              juce::Colour outline, bool filled = false) {
+    const int x = 10 + index * 107;
+    box(g, x, 10, 86, 26, filled ? white : black, outline);
+    label(g, face, value, x + 2, 10, 82, 26, 14, filled ? black : outline, juce::Justification::centred);
+}
+
+void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y) {
+    for (int row = 0; row < 4; ++row) {
+        for (int column = 0; column < 4; ++column) {
+            const auto key = calculator_pad_key(layout, unsigned((3 - row) * 4 + column));
+            const auto shown = shift ? shifted_calculator_key(key) : key;
+            const bool modified = shown != key;
+            const auto ink = modified ? blue : key == K::Equals ? orange
+                           : shift ? grey : key >= K::Add ? yellow : white;
+            const auto fill = modified ? juce::Colour(0xff092a42) : key == K::Equals ? orange_fill : interior;
+            const int x = 14 + column * 74;
+            box(g, x, y + row * 22, 70, 19, fill, modified || key >= K::Equals ? ink : track);
+            label(g, face, calculator_key_label(shown), x + 2, y + row * 22, 66, 19, 12, ink,
+                  juce::Justification::centred, 9);
+        }
+    }
+}
+
+void focus(juce::Graphics& g, int x, int w) {
+    g.setColour(white);
+    g.fillRect(x, 202, w, 1);
+    g.fillRect(x, 202, 1, 15);
+    g.fillRect(x + w - 1, 202, 1, 15);
+}
+
+std::string history_label(const CalculatorView& view) {
+    if (view.page == Page::History)
+        return "History " + std::to_string(view.history_index + 1) + " of " + std::to_string(view.history_count);
+    return "History: " + std::to_string(view.history_count);
+}
+
+void footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    if (view.page == Page::Shift) {
+        focus(g, 220, 95);
+        label(g, face, "Erase: Clear", 12, 203, 100, 21, 11, crimson);
+        label(g, face, "−/+ Undo", 124, 203, 89, 21, 11, white);
+        label(g, face, "Settings", 228, 203, 83, 21, 11, blue);
+        for (int x : {12, 124, 228}) {
+            g.setColour(x == 12 ? crimson : x == 124 ? white : blue);
+            g.fillRect(x, 230, 76, 4);
+        }
+    } else {
+        const bool history = view.page == Page::History;
+        focus(g, history ? 116 : 4, history ? 100 : 108);
+        const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
+        label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
+        label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
+        label(g, face, history ? "=: Use answer" : view.page == Page::Error ? "Any key clears" : "−/+ Undo",
+              228, 203, 86, 21, 11, view.page == Page::Error ? crimson : grey, juce::Justification::centredLeft, 9);
+        for (int step = 0; step < 8; ++step) {
+            g.setColour(step == view.decimals + 1 ? white : track);
+            g.fillRect(12 + step * 10, 230, 8, 4);
+        }
+        g.setColour(track);
+        g.fillRect(124, 230, 80, 4);
+        if (view.history_count) {
+            const int pos = history ? 74 * view.history_index / std::max(1, view.history_count - 1) : 74;
+            g.setColour(history ? blue : white);
+            g.fillRect(124 + pos, 230, 6, 4);
+        }
+    }
+    g.setColour(view.page == Page::Shift ? crimson : white);
+    juce::Path arrow;
+    arrow.addTriangle(309, 234, 313, 230, 317, 234);
+    g.fillPath(arrow);
+    g.fillRect(312, 234, 2, 3);
+}
+
+void menu_header(juce::Graphics& g, const juce::Typeface::Ptr& face, const char* title) {
+    label(g, face, "<  Back", 13, 10, 100, 24, 14, white);
+    label(g, face, title, 210, 10, 96, 24, 14, grey, juce::Justification::centredRight);
+}
+
+void settings_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    menu_header(g, face, "Settings");
+    const char* layout = view.settings.layout == PadLayout::Mpc ? "MPC" : "Calculator";
+    constexpr const char* levels[] = {"Dim", "Normal", "Bright"};
+    const char* names[] = {"Pad layout", "Click sound", "Pad brightness"};
+    const char* values[] = {layout, view.settings.click ? "On" : "Off", levels[int(view.settings.brightness)]};
+    for (int row = 0; row < 3; ++row) {
+        const int y = 42 + row * 28;
+        const bool selected = row == view.settings_row;
+        if (selected) {
+            g.setColour(charcoal);
+            g.fillRect(6, y, 308, 26);
+        }
+        g.setColour(white);
+        if (row == 0) {
+            for (int i = 0; i < 4; ++i) g.drawRect(16 + (i % 2) * 8, y + 5 + (i / 2) * 8, 6, 6);
+        } else if (row == 1) {
+            g.drawRect(16, y + 10, 4, 6);
+            g.drawLine(20, y + 10, 25, y + 6);
+            g.drawLine(25, y + 6, 25, y + 20);
+            g.drawLine(25, y + 20, 20, y + 16);
+            g.drawVerticalLine(29, float(y + 9), float(y + 17));
+        } else {
+            g.drawRect(19, y + 8, 10, 10);
+            g.drawVerticalLine(24, float(y + 4), float(y + 6));
+            g.drawVerticalLine(24, float(y + 20), float(y + 22));
+        }
+        label(g, face, names[row], 52, y, 137, 26, 14, white);
+        label(g, face, values[row], 195, y, 111, 26, 14, selected ? blue : white,
+              juce::Justification::centredRight);
+    }
+    label(g, face, std::string(layout) + " pads", 14, 126, 277, 19, 13, yellow);
+    label(g, face, "K1 or −/+ to change", 125, 126, 181, 19, 11, grey, juce::Justification::centredRight);
+    pad_grid(g, face, view.settings.layout, false, 149);
+}
+
+void power_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    menu_header(g, face, "Power");
+    const char* actions[] = {"Exit", "Turn off", "Cancel"};
+    for (int row = 0; row < 3; ++row) {
+        const int y = 64 + row * 36;
+        const bool selected = row == view.power_row;
+        if (selected) {
+            g.setColour(charcoal);
+            g.fillRect(24, y, 273, 31);
+        }
+        g.setColour(row == 1 ? crimson : white);
+        if (row == 0) {
+            g.drawRect(46, y + 8, 10, 15);
+            g.drawArrow({41.0f, float(y + 15), 53.0f, float(y + 15)}, 1.0f, 5.0f, 6.0f);
+        } else if (row == 1) {
+            g.drawEllipse(44.0f, float(y + 10), 13.0f, 13.0f, 1.0f);
+            g.setColour(selected ? charcoal : black);
+            g.fillRect(48, y + 8, 5, 7);
+            g.setColour(crimson);
+            g.drawVerticalLine(50, float(y + 7), float(y + 16));
+        } else {
+            g.drawLine(46, y + 11, 55, y + 20, 1.5f);
+            g.drawLine(55, y + 11, 46, y + 20, 1.5f);
+        }
+        label(g, face, actions[row], 76, y, 198, 31, 15, selected ? blue : white);
+    }
+    label(g, face, "Turn wheel to choose · Push to select", 16, 202, 288, 25, 12, grey,
+          juce::Justification::centred, 10);
+}
+
+void history_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    for (int row = 0; row < int(view.history.size()) && row + view.history_first < view.history_count; ++row) {
+        const int y = 80 + row * 27;
+        const bool selected = view.history_first + row == view.history_index;
+        if (selected) {
+            g.setColour(charcoal);
+            g.fillRect(6, y, 299, 26);
+        }
+        const auto& item = view.history[row];
+        label(g, face, item.expression, 14, y, 171, 26, 13, selected ? white : grey,
+              juce::Justification::centredLeft, 9);
+        label(g, face, item.result, 187, y, 111, 26, 14, selected ? blue : white,
+              juce::Justification::centredRight, 9);
+    }
+    if (view.history_count) {
+        g.setColour(track);
+        g.fillRect(311, 80, 4, 108);
+        g.setColour(blue);
+        g.fillRect(311, 80 + view.history_index * 96 / std::max(1, view.history_count - 1), 4, 12);
+    }
 }
 } // namespace
 
-void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view) {
-    g.fillAll(background);
+void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const CalculatorView& view) {
+    g.fillAll(black);
+    g.setColour(charcoal);
+    g.fillRect(0, 0, screen_width, 4);
+    g.setColour(view.page == Page::Error || view.page == Page::Shift ? crimson : view.page == Page::History ? blue : teal);
+    g.fillRect(0, 0, view.page == Page::Error ? 320 : view.page == Page::Settings ? 240 : 64, 4);
+    if (view.page == Page::Settings) { settings_page(g, face, view); return; }
+    if (view.page == Page::Power) { power_page(g, face, view); return; }
 
-    soft_key(g, font, 0, "MEM", "M+");
-    soft_key(g, font, 1, "MEM", juce::String::fromUTF8("M−"));
-    soft_key(g, font, 2, "MEM", "MR");
+    const bool shift = view.page == Page::Shift;
+    const bool error = view.page == Page::Error;
+    soft_key(g, face, 0, shift ? "Settings" : "Save +", error ? border : white);
+    soft_key(g, face, 1, "Save −", error ? border : white);
+    soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
+             !shift && !error && !view.saved.empty());
+    const auto title = shift ? "Shift held" : error ? (view.error == "Cannot divide by 0" ? "Divide by zero" : "Calculation error") :
+                       view.page == Page::History ? history_label(view) : "Calculator";
+    label(g, face, title, 13, 50, 174, 20, 16, yellow);
+    if (!view.saved.empty())
+        label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
+              juce::Justification::centredRight, 9);
 
-    label(g, font, "MPC CALC", 12, 52, 200, 18, 14, mint);
-    if (view.has_memory)
-        label(g, font, "M", 280, 52, 28, 18, 16, amber, juce::Justification::centredRight);
-
-    juce::String expr = juce::String::fromUTF8(view.expression);
-    label(g, font, expr.isEmpty() ? juce::String(" ") : expr, 12, 78, 296, 22, 16, muted,
-          juce::Justification::centredRight);
-
-    juce::String result = juce::String::fromUTF8(view.result);
-    float height = fit_height(font, result, 296, 56);
-    g.setColour(view.error ? red : text);
-    g.setFont(juce::Font(juce::FontOptions(font).withHeight(height)));
-    g.drawText(result, 12, 110, 296, 70, juce::Justification::centredRight, false);
-
-    g.setColour(rule);
-    g.fillRect(12, 205, 296, 1);
-
-    char dec[24];
-    if (view.decimals < 0) std::snprintf(dec, sizeof dec, "DEC FLOAT");
-    else std::snprintf(dec, sizeof dec, "DEC %d", view.decimals);
-    label(g, font, juce::String::fromUTF8(dec), 12, 210, 140, 20, 12, muted);
-
-    if (view.viewing_tape && view.tape_count > 0) {
-        char tape[32];
-        std::snprintf(tape, sizeof tape, "TAPE %d/%d", view.tape_index + 1, view.tape_count);
-        label(g, font, juce::String::fromUTF8(tape), 160, 210, 148, 20, 12, mint,
-              juce::Justification::centredRight);
+    if (view.page == Page::History) {
+        history_page(g, face, view);
+    } else if (shift) {
+        g.setColour(charcoal);
+        g.fillRect(14, 76, 292, 27);
+        label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
+        label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);
+        pad_grid(g, face, view.settings.layout, true, 107);
     } else {
-        label(g, font, juce::String::fromUTF8("WHEEL tape · K1 dec"), 160, 210, 148, 20, 12, muted,
-              juce::Justification::centredRight);
+        box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
+        label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);
+        box(g, 14, 117, 292, 74, error ? error_fill : charcoal, error ? crimson : amber);
+        if (error) {
+            label(g, face, view.error, 23, 123, 274, 42, 23, crimson, juce::Justification::centredRight, 12);
+            label(g, face, "Press any key to clear", 23, 166, 274, 18, 12, white);
+        } else {
+            label(g, face, view.result, 23, 117, 274, 74, 46, white, juce::Justification::centredRight, 18);
+        }
     }
+    footer(g, face, view);
 }

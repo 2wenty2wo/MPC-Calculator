@@ -1,51 +1,69 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #pragma once
-#include "calculator/calculator.h"
+#include "calculator/calculator_power.h"
+#include "calculator/calculator_settings.h"
 #include "runtime/app.h"
+#include <array>
 #include <atomic>
 #include <mutex>
 #include <optional>
 #include <string>
 
-// Desk calculator on the MPC Sample pads and soft keys. The model sits behind
-// a mutex taken on the MIDI and screen threads only — never in render().
+enum class CalculatorPage { Main, Shift, History, Error, Settings, Power };
+
+struct CalculatorView {
+    struct HistoryRow { std::string expression, result; };
+    CalculatorPage page = CalculatorPage::Main;
+    std::string result, expression, saved, error;
+    CalculatorSettings settings;
+    std::array<HistoryRow, 4> history {};
+    int history_first = 0, history_index = -1, history_count = 0;
+    int decimals = -1;
+    int settings_row = 0, power_row = 0;
+};
+
 class CalculatorApp : public App {
 public:
+    explicit CalculatorApp(std::filesystem::path settings_file = {});
     void render(const AudioBlock& input, AudioBlock& output) override;
     void surface(const SurfaceEvent& event) override;
     void lights(SurfaceLights& lights, Clock::time_point now) override;
     void draw(juce::Graphics& g) override;
+    void service(Hardware& hardware) override;
+    bool claims_wheel_push() const override { return true; }
+    bool finished() const override { return exit_action() != CalculatorExit::Running; }
+    CalculatorExit exit_action() const { return exit_.load(std::memory_order_relaxed); }
+
+    CalculatorView view();
+    void power_pressed();
+    void flush_settings();
 
 private:
-    void handle_pad(unsigned pad, bool down);
-    void handle_button(SurfaceButton button, bool pressed);
+    void handle_pad(unsigned pad);
+    void handle_button(SurfaceButton button);
     void handle_control(const SurfaceInput& input);
+    void change_setting(int value, bool absolute);
+    void choose_power(int row);
     void click();
 
     Calculator calc;
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
+    CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;
+    int settings_row = 0, power_row = 0;
+    uint64_t power_presses = 0; // Service thread only.
+    std::atomic<CalculatorExit> exit_ {CalculatorExit::Running};
 
+    std::filesystem::path settings_file;
+    CalculatorSettings settings;
+    bool settings_dirty = false;
     std::atomic<unsigned> clicks {0}; // MIDI posts; audio consumes.
-    unsigned click_remaining = 0;    // Audio thread only.
+    unsigned click_remaining = 0;     // Audio thread only.
     juce::Typeface::Ptr font;
 };
 
-// Screen thread / preview: one paint of the calculator UI from a snapshot.
-struct CalculatorView {
-    char result[64] {};
-    char expression[64] {};
-    bool has_memory = false;
-    bool viewing_tape = false;
-    int tape_index = -1;
-    int tape_count = 0;
-    int decimals = -1; // -1 FLOAT, 0..6
-    bool error = false;
-};
-
+juce::Typeface::Ptr calculator_typeface();
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view);
-
-// One-shot: --preview-calc out.png
 int write_calculator_preview(const std::string& png_path);
 std::optional<int> run_calculator_tool(int argc, char** argv);

@@ -102,7 +102,7 @@ def collect(binary, version, commit):
         "name": f"{TITLE}\n".encode(),
         "run.sh": (ROOT / "install/mpselector-run.sh").read_bytes().replace(b"\r\n", b"\n"),
         "akai": "".join(f"{firmware}\n" for firmware in base.STOCK_FIRMWARES.values()).encode(),
-        "caption": b"Push the wheel to return\n",
+        "caption": b"Press Power, then Exit\n",
         "sample-base": executable,
         "restore-stock.sh": selector_restore(files[f"{PACKAGE}/restore-stock.sh"]),
     }
@@ -112,6 +112,7 @@ def collect(binary, version, commit):
     files["licenses/LICENSE-AGPL-3.0.txt"] = (ROOT / "LICENSE").read_bytes()
     files["licenses/THIRD_PARTY.md"] = (ROOT / "THIRD_PARTY.md").read_bytes()
     files["licenses/CalcManager-MIT.txt"] = (ROOT / "licenses/CalcManager-MIT.txt").read_bytes()
+    files["licenses/JetBrainsMono-OFL.txt"] = (ROOT / "licenses/JetBrainsMono-OFL.txt").read_bytes()
     files["licenses/sample-base-THIRD_PARTY.md"] = (base.ROOT / "THIRD_PARTY.md").read_bytes()
     files["licenses/GPL-2.0.txt"] = (base.ROOT / "LICENSES/GPL-2.0.txt").read_bytes()
     files["licenses/JUCE-LICENSE.md"] = (ROOT / "build/deps/JUCE/LICENSE.md").read_bytes()

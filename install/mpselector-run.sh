@@ -31,6 +31,7 @@ cleanup() {
         wait "$child" 2>/dev/null || true
     fi
     sh ./restore-stock.sh || status=1
+    rm -f "$DIR/sd-folder" || status=1
     rm -rf "$RUNTIME" || status=1
     exit "$status"
 }
@@ -56,5 +57,10 @@ trap 'interrupt 143' TERM
 chmod 700 ./sample-base
 run ./sample-base --self-test "$RUNTIME/test.wav"
 rm -f "$RUNTIME/test.wav"
+# Only this app's own card folder receives settings. No command reads the log argument.
+case "${1:-}" in
+    /*) [ ! -d "${1%/}/firmware/mpc-calculator" ] ||
+        printf '%s\n' "${1%/}/firmware/mpc-calculator" > "$DIR/sd-folder" ;;
+esac
 # MP Selector already redirects this script's output to its session log.
 run ./sample-base --app calculator --runtime-dir "$RUNTIME"

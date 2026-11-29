@@ -1,2 +1,3 @@
 * text=auto eol=lf
 *.patch whitespace=-blank-at-eol
+licenses/JetBrainsMono-OFL.txt whitespace=-blank-at-eol

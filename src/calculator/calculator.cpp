@@ -62,11 +62,13 @@ public:
             {L"50", L"0"}, {L"51", L"1"}, {L"52", L"2"}, {L"53", L"3"}, {L"54", L"4"},
             {L"55", L"5"}, {L"56", L"6"}, {L"57", L"7"}, {L"58", L"8"}, {L"59", L"9"},
             {L"97", L"negate"},
-            {SIDS_DIVIDEBYZERO, L"ERROR"}, {SIDS_DOMAIN, L"ERROR"}, {SIDS_UNDEFINED, L"ERROR"},
-            {SIDS_POS_INFINITY, L"ERROR"}, {SIDS_NEG_INFINITY, L"ERROR"}, {SIDS_ABORTED, L"ERROR"},
-            {SIDS_NOMEM, L"ERROR"}, {SIDS_TOOMANY, L"ERROR"}, {SIDS_OVERFLOW, L"ERROR"},
-            {SIDS_NORESULT, L"ERROR"}, {SIDS_INSUFFICIENT_DATA, L"ERROR"},
-            {SIDS_ERR_INPUT_OVERFLOW, L"ERROR"}, {SIDS_ERR_OUTPUT_OVERFLOW, L"ERROR"},
+            {SIDS_DIVIDEBYZERO, L"Cannot divide by 0"}, {SIDS_DOMAIN, L"Cannot find that root"},
+            {SIDS_UNDEFINED, L"Cannot divide by 0"}, {SIDS_POS_INFINITY, L"Number is too large"},
+            {SIDS_NEG_INFINITY, L"Number is too large"}, {SIDS_ABORTED, L"Calculation stopped"},
+            {SIDS_NOMEM, L"Not enough memory"}, {SIDS_TOOMANY, L"Too many operations"},
+            {SIDS_OVERFLOW, L"Number is too large"}, {SIDS_NORESULT, L"Cannot find an answer"},
+            {SIDS_INSUFFICIENT_DATA, L"Not enough numbers"}, {SIDS_ERR_INPUT_OVERFLOW, L"Number is too large"},
+            {SIDS_ERR_OUTPUT_OVERFLOW, L"Number is too large"},
         };
         auto it = strings.find(id);
         return it == strings.end() ? std::wstring() : it->second;
@@ -77,6 +79,7 @@ class Display : public ICalcDisplay {
 public:
     std::wstring primary {L"0"};
     std::wstring expression;
+    std::wstring saved;
     bool is_error = false;
     unsigned history_added = 0;
 
@@ -100,7 +103,9 @@ public:
     void MaxDigitsReached() override {}
     void BinaryOperatorReceived() override {}
     void OnHistoryItemAdded(unsigned int) override { ++history_added; }
-    void SetMemorizedNumbers(const std::vector<std::wstring>&) override {}
+    void SetMemorizedNumbers(const std::vector<std::wstring>& memory) override {
+        saved = memory.empty() ? L"" : memory.front();
+    }
     void MemoryItemChanged(unsigned int) override {}
     void InputChanged() override {}
 };
@@ -152,6 +157,7 @@ struct Calculator::Impl {
     };
     struct TapeEntry {
         std::string display;
+        std::string expression;
         Value value;
     };
 
@@ -168,6 +174,10 @@ struct Calculator::Impl {
             manager.RecallValue(*edit.tape_recall);
             return;
         }
+        if (engine->display.is_error) {
+            manager.SendCommand(Command::CommandCLEAR);
+            if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero) return;
+        }
         if (edit.memory_before) manager.SetMemoryValues(*edit.memory_before);
         switch (edit.key) {
         case Key::DoubleZero:
@@ -178,10 +188,6 @@ struct Calculator::Impl {
         case Key::MemMinus: manager.MemorizedNumberSubtract(0); break;
         case Key::MemRecall: manager.MemorizedNumberLoad(0); break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
-        case Key::Backspace:
-            // CE clears an engine error. BACK alone is ignored in that state.
-            manager.SendCommand(engine->display.is_error ? Command::CommandCENTR : Command::CommandBACK);
-            break;
         default: manager.SendCommand(to_command(edit.key)); break;
         }
     }
@@ -200,7 +206,7 @@ struct Calculator::Impl {
         if (history_before != engine->display.history_added) {
             const auto& latest = engine->manager.GetHistoryItems().back()->historyItemVector;
             if (tape.size() == tape_capacity) tape.pop_front();
-            tape.push_back({narrow(latest.result), engine->manager.CurrentValue()});
+            tape.push_back({narrow(latest.result), narrow(latest.expression), engine->manager.CurrentValue()});
         }
 
         redo.clear();
@@ -233,7 +239,10 @@ void Calculator::refresh_from_engine() {
     result_ = narrow(impl_->engine->display.primary);
     expression_ = narrow(impl_->engine->display.expression);
     error_ = impl_->engine->display.is_error;
+    error_message_ = error_ ? result_ : "";
+    if (error_) result_ = "ERROR";
     has_memory_ = !impl_->engine->manager.MemoryValues().empty();
+    saved_number_ = narrow(impl_->engine->display.saved);
     apply_decimals_display();
 }
 
@@ -273,10 +282,17 @@ void Calculator::apply_decimals_display() {
 void Calculator::press(Key key) {
     using K = Key;
     auto& state = *impl_;
+    if (viewing_tape_ && key != K::Equals) {
+        close_tape();
+        return;
+    }
     if (key == K::Undo || key == K::Redo) {
         auto& from = key == K::Undo ? state.edits : state.redo;
         auto& to = key == K::Undo ? state.redo : state.edits;
-        if (!state.replayable || from.empty() || (key == K::Undo && to.size() == undo_capacity)) return;
+        if (!state.replayable || from.empty() || (key == K::Undo && to.size() == undo_capacity)) {
+            if (error_) press(K::Backspace);
+            return;
+        }
         to.push_back(std::move(from.back()));
         from.pop_back();
         state.rebuild();
@@ -289,11 +305,12 @@ void Calculator::press(Key key) {
     viewing_tape_ = false;
     if (key == K::AllClear) {
         state.clear();
-    } else if (!state.engine->display.is_error || key == K::Backspace) {
+    } else {
         Impl::Edit edit {key, std::nullopt, std::nullopt};
         if (recall_tape) {
             edit.tape_recall = state.tape[size_t(tape_index_)].value;
-        } else if (key == K::MemPlus || key == K::MemMinus || key == K::MemRecall || key == K::MemClear) {
+        } else if (!state.engine->display.is_error &&
+                   (key == K::MemPlus || key == K::MemMinus || key == K::MemRecall || key == K::MemClear)) {
             const auto& memory = state.engine->manager.MemoryValues();
             if (memory.empty() && (key == K::MemRecall || key == K::MemClear)) {
                 refresh_from_engine();
@@ -319,6 +336,16 @@ const char* Calculator::tape_at(int i) const {
     return i >= 0 && i < tape_count() ? impl_->tape[size_t(i)].display.c_str() : "";
 }
 
+const char* Calculator::tape_expression_at(int i) const {
+    return i >= 0 && i < tape_count() ? impl_->tape[size_t(i)].expression.c_str() : "";
+}
+
+void Calculator::close_tape() {
+    if (!viewing_tape_) return;
+    viewing_tape_ = false;
+    refresh_from_engine();
+}
+
 void Calculator::scroll_tape(int delta) {
     const int count = tape_count();
     if (!count || !delta) return;
@@ -329,6 +356,6 @@ void Calculator::scroll_tape(int delta) {
         tape_index_ = count - 1;
     }
     result_ = tape_at(tape_index_);
-    expression_ = "TAPE " + std::to_string(tape_index_ + 1) + "/" + std::to_string(count);
+    expression_ = "History " + std::to_string(tape_index_ + 1) + " of " + std::to_string(count);
     error_ = false;
 }

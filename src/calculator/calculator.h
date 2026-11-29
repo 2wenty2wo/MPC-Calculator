@@ -31,15 +31,19 @@ public:
     void set_decimals(int mode); // -1 FLOAT, 0..6 fixed (display only)
     int decimals() const { return decimals_; }
     void scroll_tape(int delta);
+    void close_tape();
 
     const char* result() const { return result_.c_str(); }
     const char* expression() const { return expression_.c_str(); }
+    const char* error_message() const { return error_message_.c_str(); }
+    const char* saved_number() const { return saved_number_.c_str(); }
     bool error() const { return error_; }
     bool has_memory() const { return has_memory_; }
     bool viewing_tape() const { return viewing_tape_; }
     int tape_count() const;
     int tape_index() const { return viewing_tape_ ? tape_index_ : -1; }
     const char* tape_at(int i) const;
+    const char* tape_expression_at(int i) const;
 
 private:
     struct Impl;
@@ -47,6 +51,7 @@ private:
 
     std::string result_ {"0"};
     std::string expression_;
+    std::string error_message_, saved_number_;
     bool error_ = false;
     bool has_memory_ = false;
     bool viewing_tape_ = false;
