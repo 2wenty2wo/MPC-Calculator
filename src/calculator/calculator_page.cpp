@@ -24,8 +24,8 @@ using Page = CalculatorPage;
 using K = Calculator::Key;
 const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, blue {0xff36b2ff},
     crimson {0xffe2134b}, charcoal {0xff2e2e33}, interior {0xff1b1b1e}, amber {0xff8d6700},
-    track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880}, teal {0xff00ffa7},
-    error_fill {0xff3a0513}, orange {0xffff8000}, orange_fill {0xff683b10};
+    track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880},
+    error_fill {0xff3a0513}, orange {0xffff8000};
 
 void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,
            int x, int y, int w, int h, float size, juce::Colour colour,
@@ -62,12 +62,14 @@ void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layo
             const auto key = calculator_pad_key(layout, unsigned((3 - row) * 4 + column));
             const auto shown = shift ? shifted_calculator_key(key) : key;
             const bool modified = shown != key;
-            const auto ink = modified ? blue : key == K::Equals ? orange
-                           : shift ? grey : key >= K::Add ? yellow : white;
-            const auto fill = modified ? juce::Colour(0xff092a42) : key == K::Equals ? orange_fill : interior;
+            const bool accent = key >= K::Equals;
+            const auto fill = modified ? juce::Colour(0xff092a42)
+                            : key == K::Equals ? orange : accent ? yellow : interior;
+            const auto ink = modified ? blue : accent ? black : shift ? grey : white;
+            const auto outline = modified ? blue : accent ? fill : track;
             const int x = 14 + column * 74;
-            box(g, x, y + row * 22, 70, 19, fill, modified || key >= K::Equals ? ink : track);
-            label(g, face, calculator_key_label(shown), x + 2, y + row * 22, 66, 19, 12, ink,
+            box(g, x, y + row * 22, 70, 19, fill, outline);
+            label(g, face, calculator_key_label(shown), x + 2, y + row * 22, 66, 19, 16, ink,
                   juce::Justification::centred, 9);
         }
     }
@@ -102,8 +104,8 @@ void footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calculator
         const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
         label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
         label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
-        label(g, face, history ? "=: Use answer" : view.page == Page::Error ? "Any key clears" : "−/+ Undo",
-              228, 203, 86, 21, 11, view.page == Page::Error ? crimson : grey, juce::Justification::centredLeft, 9);
+        if (history)
+            label(g, face, "Push to reuse", 228, 203, 86, 21, 12, white);
         for (int step = 0; step < 8; ++step) {
             g.setColour(step == view.decimals + 1 ? white : track);
             g.fillRect(12 + step * 10, 230, 8, 4);
@@ -219,10 +221,6 @@ void history_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calc
 
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const CalculatorView& view) {
     g.fillAll(black);
-    g.setColour(charcoal);
-    g.fillRect(0, 0, screen_width, 4);
-    g.setColour(view.page == Page::Error || view.page == Page::Shift ? crimson : view.page == Page::History ? blue : teal);
-    g.fillRect(0, 0, view.page == Page::Error ? 320 : view.page == Page::Settings ? 240 : 64, 4);
     if (view.page == Page::Settings) { settings_page(g, face, view); return; }
     if (view.page == Page::Power) { power_page(g, face, view); return; }
 
@@ -232,8 +230,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     soft_key(g, face, 1, "Save −", error ? border : white);
     soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
              !shift && !error && !view.saved.empty());
-    const auto title = shift ? "Shift held" : error ? (view.error == "Cannot divide by 0" ? "Divide by zero" : "Calculation error") :
-                       view.page == Page::History ? history_label(view) : "Calculator";
+    const auto title = shift ? "Shift held" : view.page == Page::History ? history_label(view) : "Calculator";
     label(g, face, title, 13, 50, 174, 20, 16, yellow);
     if (!view.saved.empty())
         label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
