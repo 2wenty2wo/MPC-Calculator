@@ -112,34 +112,23 @@ std::string history_label(const CalculatorView& view) {
 }
 
 void footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
-    if (view.page == Page::Shift) {
-        focus(g, 220, 95);
-        label(g, face, "Erase: Clear", 12, 203, 100, 21, 11, crimson);
-        label(g, face, "−/+ Undo", 124, 203, 89, 21, 11, white);
-        label(g, face, "Settings", 228, 203, 83, 21, 11, blue);
-        for (int x : {12, 124, 228}) {
-            g.setColour(x == 12 ? crimson : x == 124 ? white : blue);
-            g.fillRect(x, 230, 76, 4);
-        }
-    } else {
-        const bool history = view.page == Page::History;
-        focus(g, history ? 116 : 4, history ? 100 : 108);
-        const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
-        label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
-        label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
-        if (history)
-            label(g, face, "Push to reuse", 228, 203, 86, 21, 12, white);
-        for (int step = 0; step < 8; ++step) {
-            g.setColour(step == view.decimals + 1 ? white : track);
-            g.fillRect(12 + step * 10, 230, 8, 4);
-        }
-        g.setColour(track);
-        g.fillRect(124, 230, 80, 4);
-        if (view.history_count) {
-            const int pos = history ? 74 * view.history_index / std::max(1, view.history_count - 1) : 74;
-            g.setColour(history ? blue : white);
-            g.fillRect(124 + pos, 230, 6, 4);
-        }
+    const bool history = view.page == Page::History;
+    focus(g, history ? 116 : 4, history ? 100 : 108);
+    const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
+    label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
+    label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
+    if (history)
+        label(g, face, "Push to reuse", 228, 203, 86, 21, 12, white);
+    for (int step = 0; step < 8; ++step) {
+        g.setColour(step == view.decimals + 1 ? white : track);
+        g.fillRect(12 + step * 10, 230, 8, 4);
+    }
+    g.setColour(track);
+    g.fillRect(124, 230, 80, 4);
+    if (view.history_count) {
+        const int pos = history ? 74 * view.history_index / std::max(1, view.history_count - 1) : 74;
+        g.setColour(history ? blue : white);
+        g.fillRect(124 + pos, 230, 6, 4);
     }
     g.setColour(view.page == Page::Shift ? crimson : white);
     juce::Path arrow;
@@ -261,8 +250,11 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     soft_key(g, face, 1, "Save −", error ? border : white);
     soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
              !shift && !error && !view.saved.empty());
-    const auto title = shift ? "Shift held" : view.page == Page::History ? history_label(view) : "Calculator";
-    label(g, face, title, 13, 50, 174, 20, 16, shift ? shift_cyan : yellow);
+    const auto title = shift
+        ? (view.saved.empty() ? "Shift held · Erase = AC" : "Shift · Erase = AC")
+        : view.page == Page::History ? history_label(view) : "Calculator";
+    const int title_w = shift && view.saved.empty() ? 294 : 174;
+    label(g, face, title, 13, 50, title_w, 20, 16, shift ? shift_cyan : yellow);
     if (!view.saved.empty())
         label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
               juce::Justification::centredRight, 9);
