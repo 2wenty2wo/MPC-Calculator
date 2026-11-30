@@ -146,33 +146,41 @@ void settings_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Cal
     const char* names[] = {"Pad layout", "Click sound", "Pad brightness"};
     const char* values[] = {layout, view.settings.click ? "On" : "Off", levels[int(view.settings.brightness)]};
     for (int row = 0; row < 3; ++row) {
-        const int y = 42 + row * 28;
+        const int y = 38 + row * 24;
         const bool selected = row == view.settings_row;
         if (selected) {
             g.setColour(charcoal);
-            g.fillRect(6, y, 308, 26);
+            g.fillRect(6, y, 308, 22);
         }
         g.setColour(white);
         if (row == 0) {
-            for (int i = 0; i < 4; ++i) g.drawRect(16 + (i % 2) * 8, y + 5 + (i / 2) * 8, 6, 6);
+            for (int i = 0; i < 4; ++i) g.drawRect(16 + (i % 2) * 8, y + 3 + (i / 2) * 8, 6, 6);
         } else if (row == 1) {
-            g.drawRect(16, y + 10, 4, 6);
-            g.drawLine(20, y + 10, 25, y + 6);
-            g.drawLine(25, y + 6, 25, y + 20);
-            g.drawLine(25, y + 20, 20, y + 16);
-            g.drawVerticalLine(29, float(y + 9), float(y + 17));
+            g.drawRect(16, y + 8, 4, 6);
+            g.drawLine(20, y + 8, 25, y + 4);
+            g.drawLine(25, y + 4, 25, y + 18);
+            g.drawLine(25, y + 18, 20, y + 14);
+            g.drawVerticalLine(29, float(y + 7), float(y + 15));
         } else {
-            g.drawRect(19, y + 8, 10, 10);
-            g.drawVerticalLine(24, float(y + 4), float(y + 6));
-            g.drawVerticalLine(24, float(y + 20), float(y + 22));
+            g.drawRect(19, y + 6, 10, 10);
+            g.drawVerticalLine(24, float(y + 2), float(y + 4));
+            g.drawVerticalLine(24, float(y + 18), float(y + 20));
         }
-        label(g, face, names[row], 52, y, 137, 26, 14, white);
-        label(g, face, values[row], 195, y, 111, 26, 14, selected ? blue : white,
+        label(g, face, names[row], 52, y, 137, 22, 13, white);
+        label(g, face, values[row], 195, y, 111, 22, 13, selected ? blue : white,
               juce::Justification::centredRight);
     }
-    label(g, face, std::string(layout) + " pads", 14, 126, 277, 19, 13, yellow);
-    label(g, face, "K1 or −/+ to change", 125, 126, 181, 19, 11, grey, juce::Justification::centredRight);
-    pad_grid(g, face, view.settings.layout, false, 149);
+    label(g, face, std::string(layout) + " pads", 14, 112, 150, 16, 12, yellow);
+    label(g, face, "K1–K3 or −/+ to change", 140, 112, 166, 16, 11, grey, juce::Justification::centredRight);
+    pad_grid(g, face, view.settings.layout, false, 128, 18, 16, 14);
+    focus(g, 4, 312);
+    label(g, face, std::string("Layout: ") + layout, 12, 203, 99, 21, 11, white, juce::Justification::centredLeft, 9);
+    label(g, face, std::string("Click: ") + values[1], 124, 203, 91, 21, 11, white, juce::Justification::centredLeft, 9);
+    label(g, face, std::string("Bright: ") + values[2], 228, 203, 83, 21, 11, white, juce::Justification::centredLeft, 9);
+    for (int x : {12, 124, 228}) {
+        g.setColour(white);
+        g.fillRect(x, 230, 76, 4);
+    }
 }
 
 void power_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {

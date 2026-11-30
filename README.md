@@ -24,11 +24,12 @@ dismiss it. The first press only dismisses the splash.
 
 Press Equals or push the wheel while viewing History to reuse an answer.
 Settings lets you choose the MPC or Calculator pad layout, click sound
-and pad brightness. Turn the wheel to select a setting. Change it with
-K1, Minus, Plus, or the wheel push. Card launches save these settings in
-the calculator's folder. Any key clears an error. Digits, `00`, and the decimal
-point start a fresh entry. Recall loads the saved number on the same press.
-Undo can back out the operation that failed.
+and pad brightness. Turn the wheel to select a setting. Change the selected
+row with Minus, Plus, or the wheel push. K1 / K2 / K3 always set pad layout,
+click sound, and pad brightness by absolute band. Card launches save these
+settings in the calculator's folder. Any key clears an error. Digits, `00`,
+and the decimal point start a fresh entry. Recall loads the saved number on
+the same press. Undo can back out the operation that failed.
 
 Standard mode evaluates as you enter operators, so
 `2 + 3 × 4 = 20`. Undo steps through up to 32 actions within a calculation.

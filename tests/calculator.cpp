@@ -440,8 +440,8 @@ static void settings_edit_and_round_trip() {
     assert(app.view().page == CalculatorPage::Settings);
     button(app, SurfaceButton::WheelPush);
     assert(app.view().settings.layout == PadLayout::Calculator);
+    control(app, SurfaceControl::K2, 0, 0); // absolute band → click off
     control(app, SurfaceControl::Wheel, 1);
-    control(app, SurfaceControl::K1, 0);
     control(app, SurfaceControl::Wheel, 1);
     button(app, SurfaceButton::Plus);
     app.flush_settings();
@@ -889,6 +889,28 @@ static void history_selection_reuses_or_closes() {
     assert(app.view().result == "3" && app.view().page == CalculatorPage::Main);
 }
 
+static void settings_knobs_set_each_row() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Settings);
+    assert(app.view().settings.layout == PadLayout::Mpc);
+    control(app, SurfaceControl::K1, 0, 64);
+    assert(app.view().settings.layout == PadLayout::Calculator);
+    control(app, SurfaceControl::K1, 0, 64);
+    assert(app.view().settings.layout == PadLayout::Calculator);
+    control(app, SurfaceControl::K2, 0, 0);
+    assert(!app.view().settings.click);
+    control(app, SurfaceControl::K3, 0, 127);
+    assert(app.view().settings.brightness == CalculatorSettings::Brightness::Bright);
+    control(app, SurfaceControl::Wheel, 1);
+    button(app, SurfaceButton::Plus);
+    assert(app.view().settings.click);
+}
+
 static void history_knob_maps_bands() {
     Session session;
     CalculatorApp app;
@@ -1003,6 +1025,7 @@ int main(int argc, char** argv) {
         {"erase_after_equals", erase_after_equals_clears_result_like_ce},
         {"pad_layouts_and_shift_labels", both_pad_layouts_and_shift_labels},
         {"settings_persistence", settings_edit_and_round_trip},
+        {"settings_knobs", settings_knobs_set_each_row},
         {"settings_malformed", malformed_settings_use_defaults},
         {"settings_write_failures", failed_settings_writes_preserve_saved_file},
         {"settings_card_marker", settings_card_marker},

@@ -75,14 +75,15 @@ void CalculatorApp::handle_pad(unsigned pad) {
     click();
 }
 
-void CalculatorApp::change_setting(int value, bool absolute) {
-    const int values = settings_row == 2 ? 3 : 2;
-    const int old = settings_row == 0 ? int(settings.layout)
-                  : settings_row == 1 ? int(settings.click) : int(settings.brightness);
+void CalculatorApp::change_setting(int value, bool absolute, int row) {
+    if (row < 0) row = settings_row;
+    const int values = row == 2 ? 3 : 2;
+    const int old = row == 0 ? int(settings.layout)
+                  : row == 1 ? int(settings.click) : int(settings.brightness);
     const int next = absolute ? std::clamp(value, 0, 127) * values / 128 : (old + value + values) % values;
     if (next == old) return;
-    if (settings_row == 0) settings.layout = PadLayout(next);
-    else if (settings_row == 1) settings.click = next != 0;
+    if (row == 0) settings.layout = PadLayout(next);
+    else if (row == 1) settings.click = next != 0;
     else settings.brightness = CalculatorSettings::Brightness(next);
     settings_dirty = true;
     click();
@@ -139,13 +140,16 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         else if (menu == CalculatorPage::Settings) settings_row = std::clamp(settings_row + delta, 0, 2);
         else calc.scroll_tape(input.delta);
     } else if (is_control(input, SurfaceControl::K1)) {
-        if (menu == CalculatorPage::Settings) change_setting(input.value, true);
+        if (menu == CalculatorPage::Settings) change_setting(input.value, true, 0);
         else if (menu == CalculatorPage::Main) calc.set_decimals(int(input.value) * 8 / 128 - 1);
     } else if (is_control(input, SurfaceControl::K2)) {
-        if (menu == CalculatorPage::Main) {
+        if (menu == CalculatorPage::Settings) change_setting(input.value, true, 1);
+        else if (menu == CalculatorPage::Main) {
             const int count = calc.tape_count();
             if (count) calc.seek_tape(int(input.value) * count / 128);
         }
+    } else if (is_control(input, SurfaceControl::K3)) {
+        if (menu == CalculatorPage::Settings) change_setting(input.value, true, 2);
     }
 }
 

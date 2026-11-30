@@ -43,7 +43,7 @@ private:
     void handle_pad(unsigned pad);
     void handle_button(SurfaceButton button);
     void handle_control(const SurfaceInput& input);
-    void change_setting(int value, bool absolute);
+    void change_setting(int value, bool absolute, int row = -1);
     void choose_power(int row);
     bool consume_splash_input(bool pressed);
     void click();
