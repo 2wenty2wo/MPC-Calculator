@@ -35,6 +35,7 @@ public:
     void close_tape();
 
     const char* result() const { return result_.c_str(); }
+    bool current_value_equals(int value) const;
     const char* expression() const { return expression_.c_str(); }
     const char* error_message() const { return error_message_.c_str(); }
     const char* saved_number() const { return saved_number_.c_str(); }

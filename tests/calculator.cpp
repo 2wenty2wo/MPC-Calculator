@@ -431,57 +431,58 @@ static void press_equals(CalculatorApp& app) {
     pad(app, mpc_pad(Key::Equals));
 }
 
-static unsigned audible_frames(CalculatorApp& app, unsigned max_blocks = 400) {
+static unsigned last_audible_frame(CalculatorApp& app) {
     AudioBlock input {}, output {};
-    unsigned frames = 0;
-    bool heard = false;
-    for (unsigned block = 0; block < max_blocks; ++block) {
-        app.render(input, output);
-        unsigned hit = 0;
-        for (unsigned frame = 0; frame < audio_frames; ++frame)
-            if (output[2 * frame] != 0) ++hit;
-        if (hit) {
-            heard = true;
-            frames += hit;
-        } else if (heard) {
-            break;
-        }
-    }
-    return frames;
-}
-
-static void drain_audio(CalculatorApp& app) {
-    AudioBlock input {}, output {};
+    unsigned last = 0;
     for (unsigned block = 0; block < 400; ++block) {
         app.render(input, output);
-        bool any = false;
         for (unsigned frame = 0; frame < audio_frames; ++frame)
-            any = any || output[2 * frame] != 0;
-        if (!any && block > 2) break;
+            if (output[2 * frame] != 0 || output[2 * frame + 1] != 0)
+                last = block * audio_frames + frame + 1;
     }
+    return last;
 }
 
 static void drum_machine_easter_eggs() {
     Session session;
-    auto expect_egg = [&](const char* digits, unsigned lo, unsigned hi) {
+    const auto frames_for_ms = [](unsigned ms) { return (audio_rate * ms + 999) / 1000; };
+    const unsigned click_frames = frames_for_ms(12);
+    const unsigned kick_frames = frames_for_ms(400);
+
+    auto expect_egg = [&](const char* digits, unsigned frames) {
         CalculatorApp app;
         app.attach(session);
         type_app(app, digits);
         press_equals(app);
         assert(app.view().result == digits);
-        const unsigned frames = audible_frames(app);
-        assert(frames >= lo && frames <= hi);
+        assert(last_audible_frame(app) == frames);
     };
-    expect_egg("808", audio_rate * 300 / 1000, audio_rate * 500 / 1000);
-    expect_egg("909", audio_rate * 50 / 1000, audio_rate * 120 / 1000);
-    expect_egg("303", audio_rate * 180 / 1000, audio_rate * 320 / 1000);
+    expect_egg("808", kick_frames);
+    expect_egg("909", frames_for_ms(80));
+    expect_egg("303", frames_for_ms(250));
+
+    CalculatorApp fixed;
+    fixed.attach(session);
+    control(fixed, SurfaceControl::K1, 0, 48); // two decimal places
+    type_app(fixed, "808");
+    press_equals(fixed);
+    assert(fixed.view().result == "808.00");
+    assert(last_audible_frame(fixed) == kick_frames);
+
+    CalculatorApp rounded;
+    rounded.attach(session);
+    control(rounded, SurfaceControl::K1, 0, 16); // zero decimal places
+    type_app(rounded, "807.6");
+    press_equals(rounded);
+    assert(rounded.view().result == "808");
+    assert(last_audible_frame(rounded) == click_frames);
 
     for (const char* digits : {"8080", "80.8"}) {
         CalculatorApp app;
         app.attach(session);
         type_app(app, digits);
         press_equals(app);
-        assert(audible_frames(app) < audio_rate * 40 / 1000); // click only (~12 ms)
+        assert(last_audible_frame(app) == click_frames);
     }
 
     CalculatorApp negative;
@@ -491,26 +492,27 @@ static void drum_machine_easter_eggs() {
     type_app(negative, "808");
     press_equals(negative);
     assert(negative.view().result == "-808");
-    assert(audible_frames(negative) < audio_rate * 40 / 1000);
+    assert(last_audible_frame(negative) == click_frames);
 
     CalculatorApp typed;
     typed.attach(session);
     type_app(typed, "808");
     assert(typed.view().result == "808");
-    drain_audio(typed);
-    AudioBlock input {}, output {};
-    typed.render(input, output);
-    assert(output[0] == 0);
+    assert(last_audible_frame(typed) == click_frames);
 
     CalculatorApp history;
     history.attach(session);
     type_app(history, "808");
     press_equals(history);
-    drain_audio(history);
+    assert(last_audible_frame(history) == kick_frames);
+    type_app(history, "7");
+    assert(last_audible_frame(history) == click_frames);
+    control(history, SurfaceControl::K1, 0, 48);
     control(history, SurfaceControl::Wheel, 1);
+    assert(history.view().page == CalculatorPage::History);
     button(history, SurfaceButton::WheelPush);
-    assert(history.view().result == "808");
-    assert(audible_frames(history) >= audio_rate * 300 / 1000);
+    assert(history.view().result == "808.00");
+    assert(last_audible_frame(history) == kick_frames);
 
     CalculatorApp muted;
     muted.attach(session);
@@ -523,7 +525,7 @@ static void drum_machine_easter_eggs() {
     type_app(muted, "808");
     press_equals(muted);
     assert(muted.view().result == "808");
-    assert(audible_frames(muted) == 0);
+    assert(last_audible_frame(muted) == 0);
 }
 
 static void sampler_button_popups() {

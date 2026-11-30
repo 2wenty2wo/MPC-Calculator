@@ -257,6 +257,11 @@ Calculator::Calculator() : impl_(std::make_unique<Impl>()) {
 
 Calculator::~Calculator() = default;
 
+bool Calculator::current_value_equals(int value) const {
+    const auto& engine = *impl_->engine;
+    return !engine.display.is_error && engine.manager.CurrentValue() == Impl::Value(value);
+}
+
 void Calculator::refresh_from_engine() {
     result_ = narrow(impl_->engine->display.primary);
     expression_ = narrow(impl_->engine->display.expression);

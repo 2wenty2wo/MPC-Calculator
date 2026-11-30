@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstring>
 #include <utility>
 
 extern "C" {
@@ -87,10 +86,9 @@ void CalculatorApp::click() {
 
 void CalculatorApp::maybe_drum_egg() {
     if (!settings.click) return;
-    const char* result = calc.result();
-    const unsigned which = std::strcmp(result, "808") == 0 ? 1
-                         : std::strcmp(result, "909") == 0 ? 2
-                         : std::strcmp(result, "303") == 0 ? 3 : 0;
+    const unsigned which = calc.current_value_equals(808) ? 1
+                         : calc.current_value_equals(909) ? 2
+                         : calc.current_value_equals(303) ? 3 : 0;
     if (which) egg.store(which, std::memory_order_release);
 }
 
