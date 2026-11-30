@@ -17,7 +17,7 @@ dismiss it. The first press only dismisses the splash.
 | Erase / Shift+Erase | Delete / AC. After `=`, the first Erase clears the equation; a second Erase clears the result to 0 (like CE). Memory and history stay. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. Shift changes the outside buttons to Settings and Forget. |
-| Hold Shift | See Sign, Root, Percent and 00 on the active pad layout. |
+| Hold Shift | Shifted pads show the shifted function large and the normal key small (Sign/Root/Percent/00). |
 | Turn wheel / K2 | Browse history (K2 maps absolute position to an entry) |
 | K1 | Display decimals (Auto or 0–6) |
 | Tap Power | Select Exit, Turn off, or Cancel. Confirm with Equals or the wheel push. |

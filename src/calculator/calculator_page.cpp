@@ -56,7 +56,8 @@ void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, con
     label(g, face, value, x + 2, 10, 82, 26, 14, filled ? black : outline, juce::Justification::centred);
 }
 
-void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y) {
+void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
+              int row_h = 22, int box_h = 19, float font = 16) {
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const auto key = calculator_pad_key(layout, unsigned((3 - row) * 4 + column));
@@ -68,9 +69,17 @@ void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layo
             const auto ink = modified ? blue : accent ? black : shift ? grey : white;
             const auto outline = modified ? blue : accent ? fill : track;
             const int x = 14 + column * 74;
-            box(g, x, y + row * 22, 70, 19, fill, outline);
-            label(g, face, calculator_key_label(shown), x + 2, y + row * 22, 66, 19, 16, ink,
-                  juce::Justification::centred, 9);
+            const int top = y + row * row_h;
+            box(g, x, top, 70, box_h, fill, outline);
+            if (modified) {
+                label(g, face, calculator_key_label(shown), x + 2, top, 66, box_h, font, ink,
+                      juce::Justification::centred, 9);
+                label(g, face, calculator_key_label(key), x + 3, top + 1, 20, 10, 9, grey,
+                      juce::Justification::centredLeft);
+            } else {
+                label(g, face, calculator_key_label(shown), x + 2, top, 66, box_h, font, ink,
+                      juce::Justification::centred, 9);
+            }
         }
     }
 }
