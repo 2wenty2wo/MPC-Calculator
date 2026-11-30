@@ -380,3 +380,15 @@ void Calculator::scroll_tape(int delta) {
     expression_ = "History " + std::to_string(tape_index_ + 1) + " of " + std::to_string(count);
     error_ = false;
 }
+
+void Calculator::seek_tape(int index) {
+    const int count = tape_count();
+    if (!count) return;
+    index = std::clamp(index, 0, count - 1);
+    if (viewing_tape_ && tape_index_ == index) return;
+    viewing_tape_ = true;
+    tape_index_ = index;
+    result_ = tape_at(tape_index_);
+    expression_ = "History " + std::to_string(tape_index_ + 1) + " of " + std::to_string(count);
+    error_ = false;
+}

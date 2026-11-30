@@ -18,7 +18,8 @@ dismiss it. The first press only dismisses the splash.
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. Shift changes the outside buttons to Settings and Forget. |
 | Hold Shift | See Sign, Root, Percent and 00 on the active pad layout. |
-| Turn wheel / K1 | History / display decimals (Auto or 0–6) |
+| Turn wheel / K2 | Browse history (K2 maps absolute position to an entry) |
+| K1 | Display decimals (Auto or 0–6) |
 | Tap Power | Select Exit, Turn off, or Cancel. Confirm with Equals or the wheel push. |
 
 Press Equals or push the wheel while viewing History to reuse an answer.

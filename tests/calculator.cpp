@@ -885,6 +885,33 @@ static void history_selection_reuses_or_closes() {
     assert(app.view().result == "3" && app.view().page == CalculatorPage::Main);
 }
 
+static void history_knob_maps_bands() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    auto entry = [&](int digit_pad) {
+        pad(app, digit_pad);
+        pad(app, 12); // +
+        pad(app, digit_pad);
+        pad(app, 11); // =
+    };
+    entry(0); // 1+1=
+    entry(1); // 2+2=
+    entry(2); // 3+3=
+    entry(3); // 4+4=
+    assert(app.view().history_count == 4);
+    control(app, SurfaceControl::K2, 0, 0);
+    assert(app.view().page == CalculatorPage::History && app.view().history_index == 0);
+    control(app, SurfaceControl::K2, 0, 0);
+    assert(app.view().history_index == 0);
+    control(app, SurfaceControl::K2, 0, 64);
+    assert(app.view().history_index == 2);
+    control(app, SurfaceControl::K2, 0, 127);
+    assert(app.view().history_index == 3);
+    control(app, SurfaceControl::Wheel, -1);
+    assert(app.view().history_index == 2);
+}
+
 static void power_menu_actions_and_mock_systemctl() {
     Scratch scratch;
     auto program = std::filesystem::absolute(scratch.folder / "systemctl");
@@ -980,6 +1007,7 @@ int main(int argc, char** argv) {
         {"startup_splash", startup_splash_dismisses_without_input},
         {"error_keys_start_fresh", error_keys_start_fresh_and_preserve_memory},
         {"history_selection", history_selection_reuses_or_closes},
+        {"history_knob", history_knob_maps_bands},
         {"power_menu_systemctl", power_menu_actions_and_mock_systemctl},
     };
     for (auto [name, run] : regressions) {

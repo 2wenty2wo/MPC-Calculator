@@ -31,6 +31,7 @@ public:
     void set_decimals(int mode); // -1 FLOAT, 0..6 fixed (display only)
     int decimals() const { return decimals_; }
     void scroll_tape(int delta);
+    void seek_tape(int index);
     void close_tape();
 
     const char* result() const { return result_.c_str(); }

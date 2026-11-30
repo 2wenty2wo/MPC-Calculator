@@ -141,6 +141,11 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
     } else if (is_control(input, SurfaceControl::K1)) {
         if (menu == CalculatorPage::Settings) change_setting(input.value, true);
         else if (menu == CalculatorPage::Main) calc.set_decimals(int(input.value) * 8 / 128 - 1);
+    } else if (is_control(input, SurfaceControl::K2)) {
+        if (menu == CalculatorPage::Main) {
+            const int count = calc.tape_count();
+            if (count) calc.seek_tape(int(input.value) * count / 128);
+        }
     }
 }
 
