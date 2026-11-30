@@ -51,6 +51,7 @@ private:
     void maybe_drum_egg();
     void dismiss_popup();
     bool show_sampler_popup(SurfaceButton button);
+    void apply_speaker(Hardware& hardware);
 
     Calculator calc;
     std::mutex calc_lock;
@@ -59,6 +60,9 @@ private:
     int settings_row = 0, power_row = 0;
     int history_knob_band = -1, history_knob_count = 0;
     uint64_t power_presses = 0; // Service thread only.
+    bool speaker_applied = false; // Service thread only.
+    int speaker_hp = -2, speaker_lo = -2; // Last jack states applied for; -2 = never.
+    Clock::time_point speaker_deadline {}; // Retry window after a failed speaker().
     std::atomic<CalculatorExit> exit_ {CalculatorExit::Running};
 
     std::filesystem::path settings_file;
@@ -77,6 +81,9 @@ private:
     const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.
     juce::Typeface::Ptr font;
 };
+
+// Builtin speaker on when neither headphones nor line out reports plugged (1).
+bool calculator_speaker_wanted(int headphones, int line_out);
 
 juce::Typeface::Ptr calculator_typeface();
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view);

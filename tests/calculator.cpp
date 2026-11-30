@@ -582,6 +582,18 @@ static void sampler_button_popups() {
     assert(app.view().page == CalculatorPage::Settings);
 }
 
+static void speaker_follows_jack_policy() {
+    assert(calculator_speaker_wanted(-1, -1));
+    assert(calculator_speaker_wanted(0, 0));
+    assert(calculator_speaker_wanted(0, -1));
+    assert(calculator_speaker_wanted(-1, 0));
+    assert(!calculator_speaker_wanted(1, 0));
+    assert(!calculator_speaker_wanted(0, 1));
+    assert(!calculator_speaker_wanted(1, -1));
+    assert(!calculator_speaker_wanted(-1, 1));
+    assert(!calculator_speaker_wanted(1, 1));
+}
+
 static void main_volume_scales_the_click() {
     Session session;
     CalculatorApp app;
@@ -1294,6 +1306,7 @@ int main(int argc, char** argv) {
         {"main_volume_click", main_volume_scales_the_click},
         {"drum_machine_eggs", drum_machine_easter_eggs},
         {"sampler_popups", sampler_button_popups},
+        {"speaker_jack_policy", speaker_follows_jack_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},

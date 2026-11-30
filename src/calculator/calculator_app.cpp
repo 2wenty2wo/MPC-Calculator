@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 #include "calculator/calculator_app.h"
+#include "drivers/mixer.h"
 #include "drivers/power_button.h"
 #include "surface/led_colours.h"
 #include <algorithm>
@@ -327,12 +328,31 @@ void CalculatorApp::power_pressed() {
     power_row = 0;
 }
 
+bool calculator_speaker_wanted(int headphones, int line_out) {
+    return headphones != 1 && line_out != 1;
+}
+
+void CalculatorApp::apply_speaker(Hardware& hardware) {
+    const int hp = session().plugged(Jack::Headphones);
+    const int lo = session().plugged(Jack::LineOut);
+    if (!speaker_applied || hp != speaker_hp || lo != speaker_lo) {
+        speaker_hp = hp;
+        speaker_lo = lo;
+        speaker_applied = false;
+        speaker_deadline = Clock::now() + std::chrono::seconds(2);
+    }
+    if (speaker_applied) return;
+    if (hardware.mixer.speaker(calculator_speaker_wanted(hp, lo)) || Clock::now() >= speaker_deadline)
+        speaker_applied = true;
+}
+
 void CalculatorApp::service(Hardware& hardware) {
     const auto presses = hardware.power.presses();
     if (presses != power_presses) {
         power_presses = presses;
         power_pressed();
     }
+    apply_speaker(hardware);
     flush_settings();
 }
 
