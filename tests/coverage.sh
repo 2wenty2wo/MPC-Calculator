@@ -7,6 +7,7 @@ make -j"${CALCULATOR_BUILD_JOBS:-2}" all build/calculator-test build/calculator-
 find build/obj -name '*.gcda' -delete
 build/calculator-test
 timeout 60s python3 tests/differential.py --cases "${CALCULATOR_ORACLE_CASES:-2400}"
+timeout 60s python3 tests/check_vectors.py
 timeout 60s build/calculator-stress fuzz
 timeout 20s build/calculator-stress threads
 build/mpc-calculator --self-test build/coverage-test.wav

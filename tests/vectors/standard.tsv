@@ -1,0 +1,923 @@
+id	keys	expected_display	expected_expression	note
+std_0001	0	0	-	digit: bare zero
+std_0002	0 0 0	0	-	digit: leading zeros collapse
+std_0003	1 0 0	100	-	digit: 100
+std_0004	1 2 3 4	1,234	-	digit: grouping thousands
+std_0005	1 2 3 4 5 6 7	1,234,567	-	digit: grouping millions
+std_0006	1 2 3 4 5 6 7 8 9	123,456,789	-	digit: grouping 9 digits
+std_0007	.	0.	-	digit: dot first becomes 0.
+std_0008	. 5	0.5	-	digit: .5
+std_0009	. 2 5	0.25	-	digit: .25
+std_0010	1 . . 2	1.2	-	digit: double dot ignored
+std_0011	1 . 2 . 3	1.23	-	digit: second dot ignored mid-fraction
+std_0012	0 .	0.	-	digit: 0.
+std_0013	0 0	0	-	digit: 00 token alone stays 0
+std_0014	1 00	100	-	digit: 00 after 1
+std_0015	5 00 00	50,000	-	digit: chained 00 with grouping
+std_0016	1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6	1,234,567,890,123,456	-	digit: exactly 16 digits
+std_0017	1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 6 7	1,234,567,890,123,456	-	digit: 17th ignored
+std_0018	9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9	9,999,999,999,999,999	-	digit: 16 nines
+std_0019	9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9	9,999,999,999,999,999	-	digit: 17th nine ignored
+std_0020	0 1	1	-	digit: leading zero then digit
+std_0021	0 0 5	5	-	digit: multiple leading zeros then digit
+std_0022	1 0 . 0 0	10.00	-	digit: trailing fractional zeros while typing
+std_0023	. 0 0 1	0.001	-	digit: small fraction
+std_0024	00 1	1	-	digit: 00 then digit
+std_0025	1 2 3 del	12	-	digit: del last
+std_0026	1 2 3 del del del	0	-	digit: del to empty becomes 0
+std_0027	1 . 5 del	1.	-	digit: del fraction digit
+std_0028	1 . del	1	-	digit: del the dot
+std_0029	0 . 0 del	0.	-	digit: del after 0.0
+std_0030	1 00 del	10	-	digit: del after 00 removes one zero
+std_0032	1 2 3 4 5 6 7 8 9 0 1 2 3 4 5 00	1,234,567,890,123,450	-	digit: 00 near 16-limit — one zero accepted, second ignored
+std_0033	00 00	0	-	digit: 00 00 stays 0
+std_0034	1 . 00	1.00	-	digit: 00 in fraction
+std_0035	2 + 3 =	5	-	op: add
+std_0036	9 - 4 =	5	-	op: sub
+std_0037	6 * 7 =	42	-	op: mul
+std_0038	8 / 2 =	4	-	op: div
+std_0039	0 + 0 =	0	-	op: 0+0
+std_0040	0 * 5 =	0	-	op: 0*5
+std_0041	5 - 5 =	0	-	op: cancel to zero
+std_0042	1 + 2 + 3 + 4 =	10	-	op: add chain
+std_0043	1 0 0 - 1 - 1 - 1 =	97	-	op: sub chain
+std_0044	2 * 3 * 4 =	24	-	op: mul chain
+std_0045	6 4 / 2 / 2 / 2 =	8	-	op: div chain
+std_0046	2 + 3 * 4 =	20	-	op: immediate 2+3×4=20
+std_0047	1 0 - 2 * 3 =	24	-	op: (10-2)*3 immediate
+std_0048	1 0 / 5 + 2 =	4	-	op: (10/5)+2
+std_0049	1 + 2 * 3 - 4 =	5	-	op: ((1+2)*3)-4=5
+std_0050	2 * 3 + 4 =	10	-	op: (2*3)+4
+std_0051	9 / 3 * 2 =	6	-	op: (9/3)*2
+std_0052	1 . 5 + 2 . 5 =	4	-	op: decimals add
+std_0053	0 . 1 * 1 0 =	1	-	op: 0.1*10
+std_0054	7 + 0 =	7	-	op: +0
+std_0055	7 * 1 =	7	-	op: *1
+std_0056	7 / 1 =	7	-	op: /1
+std_0057	2 + * 3 =	6	-	op-replace: + then *
+std_0058	2 * + 3 =	5	-	op-replace: * then +
+std_0059	2 + - 3 =	-1	-	op-replace: + then -
+std_0060	2 - + 3 =	5	-	op-replace: - then +
+std_0061	2 / * 4 =	8	-	op-replace: / then *
+std_0062	2 * / 4 =	0.5	-	op-replace: * then /
+std_0063	9 + + 1 =	10	-	op-replace: same op twice
+std_0064	2 + * / 4 =	0.5	-	op-replace: chain ends /
+std_0065	5 - * + 2 =	7	-	op-replace: three swaps
+std_0066	8 / + - 3 =	5	-	op-replace: ends with -
+std_0067	3 + 4 = + 5 =	12	-	after=: op continues
+std_0068	3 + 4 = * 2 =	14	-	after=: mul continues
+std_0069	3 + 4 = - 1 =	6	-	after=: sub continues
+std_0070	3 + 4 = / 7 =	1	-	after=: div continues
+std_0071	3 + 4 = 5	5	-	after=: digit starts fresh
+std_0072	3 + 4 = 5 =	9	-	CORRECTED: [equals] the fresh digit displays 5, then Equals repeats +4.
+std_0073	3 + 4 = 5 + 1 =	6	-	after=: digit fresh new expression
+std_0074	1 0 =	10	-	after=: = no operator identity
+std_0075	7 = =	7	-	after=: = = identity
+std_0076	9 * 0 = + 5 =	5	-	after=: zero result then +
+std_0077	2 + 3 = =	8	-	repeat=: +
+std_0078	2 + 3 = = =	11	-	repeat=: + thrice
+std_0079	5 * 2 = =	20	-	repeat=: *
+std_0080	5 * 2 = = =	40	-	repeat=: * thrice
+std_0081	2 0 / 2 = =	5	-	repeat=: /
+std_0082	2 0 / 2 = = =	2.5	-	repeat=: / thrice
+std_0083	1 0 - 3 = =	4	-	repeat=: -
+std_0084	1 0 - 3 = = =	1	-	repeat=: - thrice
+std_0085	5 + =	10	-	repeat=: 5+= -> 5+5
+std_0086	5 * =	25	-	repeat=: 5*= -> 5*5
+std_0087	8 / =	1	-	repeat=: 8/= -> 8/8
+std_0088	9 - =	0	-	repeat=: 9-= -> 9-9
+std_0089	2 + = =	6	-	repeat=: 2+= ->4 then = ->6
+std_0090	3 * = =	27	-	repeat=: 3*= ->9 *= ->27
+std_0091	1 6 / = =	0.0625	-	CORRECTED: [equals] the first Equals uses 16 as rhs, then the second computes 1 / 16.
+std_0092	2 0 0 + 1 0 %	20	-	pct: 200+10% shows 20
+std_0093	2 0 0 + 1 0 % =	220	-	pct: then = -> 220
+std_0094	2 0 0 - 1 0 %	20	-	pct: 200-10% shows 20
+std_0095	2 0 0 - 1 0 % =	180	-	pct: then = -> 180
+std_0096	1 0 0 + 5 0 % =	150	-	pct: 100+50%
+std_0097	1 0 0 - 2 5 % =	75	-	pct: 100-25%
+std_0098	5 0 * 1 0 %	0.1	-	CORRECTED: [percent] multiply displays the converted rhs 0.1 until Equals.
+std_0099	5 0 / 1 0 %	0.1	-	CORRECTED: [percent] divide displays the converted rhs 0.1 until Equals.
+std_0100	2 0 0 * 5 0 %	0.5	-	CORRECTED: [percent] multiply displays the converted rhs 0.5 until Equals.
+std_0101	1 0 0 / 2 5 %	0.25	-	CORRECTED: [percent] divide displays the converted rhs 0.25 until Equals.
+std_0102	1 0 %	0	-	CORRECTED: [percent] bare Percent uses the zero left operand after clear.
+std_0103	5 0 %	0	-	CORRECTED: [percent] bare Percent uses the zero left operand after clear.
+std_0104	0 %	0	-	pct: bare 0%
+std_0105	2 0 0 + 0 % =	200	-	pct: +0%
+std_0106	1 + 1 0 0 % =	2	-	pct: 1+100% = 2
+std_0107	8 * 2 5 %	0.25	-	CORRECTED: [percent] 8 × 25% displays the converted rhs 0.25 until Equals.
+std_0108	2 0 0 + 1 0 % + 1 0 % =	242	-	pct: 220 then +10% of 220 = 22 -> 242
+std_0110	5 0 - 1 0 % * 2 =	90	-	pct: 50-10% commits on *; 45*2=90
+std_0112	2 0 0 + %	400	200 + 400	CORRECTED: [percent] after Plus with no rhs, Percent uses 200 for both operands, displaying 200 × 200 / 100.
+std_0113	5 neg	-5	-	neg: on entry
+std_0114	5 neg neg	5	-	neg: toggle twice
+std_0115	0 neg	0	-	neg: on zero stays 0
+std_0116	1 2 3 neg	-123	-	neg: multi-digit
+std_0117	5 + 3 = neg	-8	-	neg: on result
+std_0118	5 neg + 3 =	-2	-	neg: negative addend left
+std_0119	5 + 3 neg =	2	-	neg: negative right operand
+std_0120	9 * 2 neg =	-18	-	neg: negative factor
+std_0121	0 . 5 neg	-0.5	-	neg: negative fraction
+std_0122	1 0 - 3 = neg + 1 =	-6	-	neg: negate result then continue
+std_0123	9 sqrt	3	-	sqrt: perfect square entry
+std_0124	4 sqrt	2	-	sqrt: 4
+std_0125	0 sqrt	0	-	sqrt: 0
+std_0126	1 6 sqrt	4	-	sqrt: 16
+std_0127	2 sqrt	1.414213562373095	-	sqrt: 2 — Win shows many digits
+std_0128	1 0 0 sqrt	10	-	sqrt: 100
+std_0129	5 + 4 = sqrt	3	-	sqrt: on result 9
+std_0130	1 neg sqrt	ERR:invalid	-	sqrt: negative -> invalid
+std_0131	9 sqrt sqrt	1.732050807568877	-	sqrt: nested √3
+std_0132	0 . 2 5 sqrt	0.5	-	sqrt: fraction
+std_0133	0 . 1 + 0 . 2 =	0.3	-	prec: 0.1+0.2 exact
+std_0134	1 / 3 * 3 =	1	-	prec: 1/3*3 = 1
+std_0135	2 / 3 =	0.6666666666666667	-	prec: 2/3 display
+std_0136	1 / 3 =	0.3333333333333333	-	prec: 1/3 display
+std_0137	0 . 1 * 0 . 1 =	0.01	-	prec: 0.1*0.1
+std_0138	1 / 7 =	0.1428571428571429	-	prec: 1/7
+std_0139	1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0	1,000,000,000,000,000	-	prec: 1e15 entry
+std_0140	1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 * 1 0 =	1.e+16	-	prec: 1e15*10 -> sci 1.e+16
+std_0141	9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 + 1 =	1.e+16	-	prec: 16 nines +1 -> 1e16 sci
+std_0142	1 / 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 =	0.000000000000001	-	prec: tiny positive
+std_0143	1 * 0 =	0	-	prec: *0
+std_0144	1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 * 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 =	1.e+30	-	prec: large product still finite
+std_0146	9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 * 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 9 =	9.999999999999998e+31	-	VERIFIED: [precision] the exact 32-digit square rounds to 16 significant digits in scientific notation.
+std_0147	1 / 0 =	ERR:div0	-	err: div0
+std_0148	5 / 0 =	ERR:div0	-	err: div0 nonzero
+std_0149	0 / 0 =	ERR:undefined	-	err: 0/0 undefined
+std_0150	1 neg sqrt	ERR:invalid	-	err: sqrt neg
+std_0151	0 - 1 = sqrt	ERR:invalid	-	err: sqrt of -1 result
+std_0152	1 / 0 = 5	5	-	err-app: digit after error starts fresh
+std_0153	1 / 0 = +	0	-	err-app: op after error clears; display 0
+std_0154	1 / 0 = ac	0	-	err: ac clears error
+std_0155	1 / 0 = del	0	-	err-app: del after error clears
+std_0156	1 / 0 = sqrt	0	-	err-app: sqrt after error clears
+std_0157	0 / 0 = 2 + 2 =	4	-	err-app: recover with digits
+std_0158	8 / 0 = 00	0	-	err-app: 00 after error -> 0
+std_0159	1 / 0 = mr	0	-	err-app: mr after error clears (empty mem)
+std_0160	5 / 0 = neg	0	-	err-app: neg after error clears
+std_0161	9 sqrt sqrt / 0 =	ERR:div0	-	err: after nested sqrt
+std_0162	1 2 3 del del	1	-	del: two backs
+std_0163	5 + 3 = del	8	-	del: on result no effect (Windows)
+std_0166	5 + 3 del =	5	-	del: rhs del to 0 then = -> 5+0
+std_0167	5 + 3 del 4 =	9	-	del: fix rhs then =
+std_0168	1 2 3 ac	0	-	ac: clears entry
+std_0169	1 + 2 ac	0	-	ac: clears pending
+std_0170	1 + 2 = ac	0	-	ac: clears result
+std_0171	9 / 0 = ac 3 + 1 =	4	-	ac: after error then calc
+std_0172	1 0 del 00	100	-	del: then 00
+std_0173	5 ms+	5	-	mem: M+ stores/adds 5; display unchanged
+std_0174	5 ms+ ac mr	5	-	mem: persists across AC
+std_0175	5 ms+ 3 ms+ ac mr	8	-	mem: M+ accumulates
+std_0176	5 ms+ 3 ms- ac mr	2	-	mem: M+ then M-
+std_0177	5 ms+ mc ac mr	0	-	mem: MC clears
+std_0178	mr	0	-	mem: empty recall 0
+std_0179	mc	0	-	mem: MC when empty
+std_0180	1 0 ms+ 2 0 ms- mr	-10	-	mem: 10 then -20
+std_0181	7 ms+ ac 2 + mr =	9	-	mem: use MR in expression
+std_0182	4 ms+ mr mr	4	-	mem: MR twice
+std_0184	9 / 0 = ms+	0	-	err-app: ms+ after error clears (app rule); mem unchanged empty
+std_0186	5 ms+ 9 / 0 = mr	0	-	CORRECTED: [mpc] Recall on an error clears it. The next Recall loads the saved 5.
+std_0187	5 ms+ mc ms+ ac mr	5	-	mem: MC then M+ again
+std_0188	0 ms+ ac mr	0	-	mem: store zero
+std_0189	2 . 5 ms+ 2 . 5 ms+ mr	5	-	mem: fractional accumulate
+std_0190	8 ms- ms- mr	-16	-	mem: double M-
+std_0191	1 ms+ 2 ms+ 3 ms+ mr	6	-	mem: triple M+
+std_0193	1 0 0 ms+ ac 1 0 %	0	-	CORRECTED: [percent] AC resets the lhs to zero. Saved memory does not participate in Percent.
+std_0194	1 2 undo	1	-	undo: one digit
+std_0195	1 2 3 undo undo	1	-	undo: two digits
+std_0197	5 + 3 = undo	3	5 +	VERIFIED: [mpc] undoing Equals restores the entered 3 with 5 + pending.
+std_0198	5 + 3 = undo redo	8	-	undo/redo: redo restores =
+std_0199	1 2 3 undo redo	123	-	undo/redo: digit
+std_0201	5 ms+ undo ac mr	5	-	undo: undoing ms+ does not roll back memory
+std_0202	5 ms+ 3 undo mr	5	-	undo: undoes 3, mem still 5
+std_0203	2 + 2 = undo redo redo	4	-	redo: second redo no-op
+std_0204	1 + 1 = undo + 2 =	4	-	CORRECTED: [mpc] Undo restores 1 + 1. The next Plus commits 2, then 2 + 2 = 4.
+std_0205	9 del undo	9	-	undo: restores deleted digit
+std_0207	5 ac undo	0	-	CORRECTED: [mpc] AC starts a new undo window. Undo cannot cross it.
+std_0208	1 2 redo	12	-	redo: no-op when nothing undone
+std_0209	4 * 5 = undo undo undo	4	-	undo: multiple steps back toward 4
+std_0210	4 * 5 = undo undo undo redo redo redo	20	-	undo/redo: full round trip
+std_0211	1 + 2 + 3 + 4 + 5 =	15	-	long: sum 1..5
+std_0212	1 0 * 1 0 * 1 0 =	1,000	-	long: 10^3
+std_0213	2 + 2 = * 2 = * 2 =	16	-	long: double repeatedly
+std_0214	1 0 0 - 1 0 % = * 2 =	180	-	long: pct then mul
+std_0215	9 sqrt + 1 = * 2 =	8	-	long: sqrt then ops
+std_0216	5 neg * 5 neg =	25	-	long: neg * neg
+std_0217	1 2 3 del 4 + 5 6 del 7 =	181	-	long: 124+57
+std_0218	2 0 0 + 1 0 % = - 2 0 = / 2 =	100	-	long: 220-20=/2
+std_0219	8 / 2 / 2 / 2 / 2 =	0.5	-	long: div four times
+std_0220	3 * 3 * 3 * 3 =	81	-	long: 3^4
+std_0221	1 + 2 * 3 + 4 * 5 =	65	-	long: ((((1+2)*3)+4)*5)=65
+std_0222	1 0 ms+ 2 0 ms+ mr / 5 =	6	-	long: mem 30/5
+std_0223	7 + 8 = 9 * 9 =	81	-	long: fresh digit after =
+std_0225	6 / 3 = = =	0.2222222222222222	-	CORRECTED: [equals] three presses of Equals divide 6 by 3 three times, giving 2/9.
+std_0226	6 / 3 = = = * 2 =	0.4444444444444444	-	CORRECTED: [equals] three presses of Equals divide by 3 each time. Multiplying 2/9 by 2 gives 4/9.
+std_0227	2 . 5 * 2 . 5 + 1 . 5 =	7.75	-	long: decimals
+std_0228	1 0 0 0 / 8 / 5 / 5 =	5	-	long: 1000/8/5/5
+std_0229	4 5 - 1 2 + 3 * 2 =	72	-	long: ((45-12)+3)*2
+std_0230	9 9 + 1 = del	100	-	long: del on result no effect
+std_0232	1 + 2 + 3 = undo =	6	-	long: undo = then = again -> 6
+std_0233	5 0 % * 4 =	0	-	CORRECTED: [percent] bare 50% is zero, then multiplying by 4 remains zero.
+std_0234	2 00 + 3 00 =	500	-	long: 00 keys in addends
+std_0236	1 . 2 5 * 8 =	10	-	long: 1.25*8
+std_0237	1 . 2 5 * 8 = sqrt	3.162277660168379	-	CORRECTED: [precision] sqrt(10) displays 16 significant digits.
+std_0238	3 + 3 + 3 + 3 + 3 + 3 =	18	-	long: six threes
+std_0239	2 * 2 * 2 * 2 * 2 * 2 * 2 * 2 =	256	-	long: 2^8
+std_0240	1 0 - 1 = - 1 = - 1 =	7	-	long: countdown via after-=
+std_0241	9 ac 8 ac 7 + 1 =	8	-	long: ac mid-entry
+std_0242	4 sqrt * 4 sqrt =	4	-	long: 2*2
+std_0243	0 . 0 0 1 * 1 0 0 0 =	1	-	long: scale small
+std_0244	8 00 / 2 00 =	4	-	long: 800/200
+std_0245	1 5 neg + 2 0 =	5	-	long: -15+20
+std_0246	2 5 + 2 5 % = * 4 =	125	-	long: 25+25%=31.25? 25% of 25=6.25; 25+6.25=31.25 *4=125
+std_0247	2 5 + 2 5 % =	31.25	-	long: verify 25+25%
+std_0249	1 + 2 * 3 - 4 / 5 + 6 =	7	-	long: ((((1+2)*3)-4)/5)+6=7
+std_0250	9 9 9 * 0 + 1 =	1	-	long: *0 clears then +1
+std_0251	3 3 3 3 3 3 3 3 / 3 3 3 3 3 3 3 3 =	1	-	long: equal ratio
+std_0252	2 + 2 = 3 + 3 = 4 + 4 =	8	-	long: three fresh sums
+std_0253	5 ms+ 5 ms+ 5 ms+ mr * 2 =	30	-	long: mem 15*2
+std_0254	1 2 3 4 5 6 7 8 9 0 del del 1 2 =	1,234,567,812	-	long: edit near limit
+std_0255	0 . 3 * 0 . 3 =	0.09	-	long: 0.3^2
+std_0256	7 7 / 7 / 7 =	1.571428571428571	-	long: 77/7/7
+std_0257	2 sqrt * 2 sqrt * 2 sqrt * 2 sqrt =	4	-	long: (√2)^4 = 4
+std_0258	1 0 0 mr	100	-	CORRECTED: [memory] Recall with no saved value leaves the current entry 100 untouched.
+std_0259	6 + 6 + 6 = = =	30	-	long: 18 then +6 +6 -> 30
+std_0260	4 * = * =	256	-	long: 4*=16; *= -> 256
+std_0261	9 - 1 - 1 - 1 - 1 - 1 =	4	-	long: subtract five ones
+std_0262	1 + 1 = undo undo undo undo	0	-	CORRECTED: [mpc] four Undo presses reverse all four actions and return to the initial zero.
+std_0263	8 / 2 = ms+ 3 / 0 = mr	0	-	CORRECTED: [mpc] Recall on an error clears it. The next Recall loads the saved 4.
+std_0264	2 0 0 - 5 0 % = + 1 0 =	110	-	long: 200-50%=100 +10
+std_0265	1 . + 2 . =	3	-	long: trailing dots as integers 1 and 2
+std_0266	00 + 00 =	0	-	long: zeros
+std_0267	5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 / 5 =	1,111,111,111,111,111	-	long: 16 fives /5
+std_0268	3 + 4 * 2 - 1 / 2 =	6.5	-	long: ((((3+4)*2)-1)/2)=6.5
+std_0269	1 0 sqrt * 1 0 sqrt =	10	-	long: √10 * √10
+std_0270	2 + 3 = 4 + 5 = 6 * 7 =	42	-	long: fresh then mul
+std_0271	9 ac 0 . 5 + 0 . 5 =	1	-	long: ac then halves
+std_0272	1 ms+ 1 ms+ 1 ms+ 1 ms+ mr	4	-	long: four M+
+std_0274	2 5 * 4 =	100	-	long: 25*4
+std_0275	2 5 * 4 = sqrt	10	-	long: sqrt 100
+std_0276	2 5 * 4 = sqrt sqrt	3.162277660168379	-	CORRECTED: [precision] two roots of 100 give sqrt(10) to 16 significant digits.
+std_0277	1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 =	45	-	long: triangle sum
+std_0278	8 00 * 2 + 1 00 =	1,700	-	long: 800*2+100
+std_0279	0 . 1 / 0 . 1 =	1	-	long: ratio ones
+std_0280	6 neg / 2 =	-3	-	long: neg div
+std_0281	6 / 2 neg =	-3	-	long: div by neg
+std_0283	1 2 3 4 5 ms+ ac mr	12,345	-	long: recall grouped
+std_0284	1 2 3 4 5 ms+ ac mr del	12,345	-	long: del on MR result — no effect
+std_0285	9 * 9 = * 9 = * 9 =	6,561	-	long: 9^4
+std_0286	1 / 2 / 2 / 2 / 2 / 2 =	0.03125	-	long: /2 five times
+std_0288	3 0 + 2 0 % =	36	-	long: 30+20%
+std_0289	3 0 + 2 0 % = - 1 0 % =	32.4	-	long: then -10%
+std_0291	4 + 4 + 4 = undo * 2 =	24	-	CORRECTED: [mpc] Undo restores 8 + 4 with the rhs entered. Multiply commits 12, then 12 × 2 = 24.
+std_0292	2 00 0 / 5 00 =	4	-	long: 2000/500 via 00
+std_0293	1 . 1 1 1 1 1 1 1 * 9 =	9.9999999	-	CORRECTED: [chain] the entry is 1.1111111. Multiplying by 9 gives 9.9999999.
+std_0294	5 + ac 5 + 5 =	10	-	long: ac cancels first add
+std_0295	7 7 7 neg neg	777	-	long: double neg
+std_0296	0 / 1 =	0	-	long: 0/1
+std_0297	1 0 0 0 0 * 1 0 0 0 0 =	100,000,000	-	long: 1e4*1e4
+std_0298	2 + 2 * 2 + 2 * 2 + 2 =	22	-	long: deep chain =22
+std_0299	9 sqrt + 9 sqrt =	6	-	long: 3+3
+std_0300	1 ms+ 2 ms+ mc 3 ms+ mr	3	-	long: mc mid way
+std_0301	8 - 3 * 2 / 5 + 1 =	3	-	long: ((((8-3)*2)/5)+1)=3
+std_0302	0 . 5 + 0 . 5 + 0 . 5 =	1.5	-	long: three halves
+std_0303	1 6 / 2 = = = =	1	-	long: /2 four times from 16
+std_0304	2 * 3 = + 4 = * 5 =	50	-	long: 6+4=10 *5
+std_0305	1 2 del 3 del 4 + 5 =	19	-	CORRECTED: [entry] the two Deletes leave the leading 1. The final operands are 14 and 5.
+std_0306	9 0 % * 2 + 1 =	1	-	CORRECTED: [percent] bare 90% is zero, so 0 × 2 + 1 = 1.
+std_0307	5 00 00 00 / 2 =	2,500,000	-	long: 5e6/2 with 00s
+std_0308	3 + 3 = 3 + 3 = 3 + 3 =	6	-	long: three identical fresh sums
+std_0309	2 sqrt = =	1.414213562373095	-	long: = after unary no-op
+std_0310	1 + 2 * 3 * 4 =	36	-	long: ((1+2)*3)*4
+std_0311	1 0 - 2 - 3 - 4 =	1	-	long: 10-2-3-4
+std_0312	8 ms+ 2 / 0 = ac mr * 0 =	0	-	long: error recover mem *0
+std_0313	1 . 5 neg * 1 . 5 neg = + 0 . 2 5 =	2.5	-	long: (-1.5)^2 +0.25
+std_0315	9 9 + 1 del =	99	-	del: 99+1 del -> rhs 0; = -> 99+0
+std_0316	4 2 / 6 + 3 * 2 =	20	-	long: ((42/6)+3)*2
+std_0317	1 00 + 2 00 + 3 00 =	600	-	long: 00 sum
+std_0318	7 * 0 + 7 * 0 + 7 =	7	-	long: zeros in chain
+std_0319	2 5 6 sqrt sqrt sqrt	2	-	long: √√√256=2
+std_0320	3 00 / 4 =	75	-	long: 300/4
+std_0321	1 + 2 = undo 3 =	24	-	CORRECTED: [mpc] undoing Equals restores the entered rhs 2. The next digit appends to make 23, so 1 + 23 = 24.
+std_0322	6 / 4 * 2 =	3	-	long: (6/4)*2
+std_0323	0 . 2 * 0 . 2 * 0 . 2 =	0.008	-	long: 0.2^3
+std_0324	9 + 8 + 7 + 6 + 5 + 4 + 3 + 2 + 1 =	45	-	long: descending sum
+std_0325	1 0 ms+ 1 0 ms+ 1 0 ms- mr	10	-	long: net +10
+std_0326	5 * 5 = 2 + 2 =	4	-	long: two independent calcs
+std_0327	8 / 0 = 8 / 2 =	4	-	long: error then new div
+std_0328	2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 =	20	-	long: ten 2s
+std_0329	1 . 2 5 + 1 . 2 5 + 1 . 2 5 + 1 . 2 5 =	5	-	long: four 1.25
+std_0330	9 9 9 * 9 9 9 =	998,001	-	long: 999^2
+std_0331	0 + 1 - 1 + 1 - 1 =	0	-	long: oscillate
+std_0332	4 * 4 = sqrt + 4 =	8	-	long: 4+4 after sqrt16
+std_0334	2 0 % + 2 0 %	0	-	CORRECTED: [percent] the initial bare 20% is zero. Adding 20% of that lhs also displays zero.
+std_0335	1 5 * 1 5 = - 2 5 =	200	-	long: 225-25
+std_0336	8 + 2 = / 5 = * 3 =	6	-	long: 10/5*3
+std_0337	1 00 00 - 1 =	9,999	-	long: 10000-1
+std_0338	3 sqrt * 3 sqrt * 3 sqrt =	5.196152422706632	-	long: (√3)^3 = 3√3
+std_0339	6 ac 2 + 2 + 2 =	6	-	long: ac then sum
+std_0340	1 1 1 + 2 2 2 + 3 3 3 =	666	-	long: repunits-ish
+std_0341	9 / 3 = 8 / 2 = 7 / 1 =	7	-	long: three fresh divs
+std_0342	2 ms+ 2 ms+ 2 ms+ 2 ms+ 2 ms+ mr	10	-	long: five M+ of 2
+std_0343	0 . 0 6 2 5 * 1 6 =	1	-	long: 1/16 * 16
+std_0345	5 5 5 / 5 = = =	4.44	-	long: 555/5 repeated
+std_0346	2 + 3 * 4 - 5 / 5 =	3	-	long: ((((2+3)*4)-5)/5)=3
+std_0347	1 neg * 1 neg * 1 neg =	-1	-	long: three negs multiplied
+std_0348	4 0 0 + 2 5 % = / 5 =	100	-	long: 500/5
+std_0349	7 7 del + 7 =	14	-	long: 7+7 after del
+std_0350	3 * 3 = = = + 1 =	82	-	long: 3*=9*=27*=81 +1
+std_0351	1 0 0 0 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 =	0.9765625	-	long: 1000/2 ten times? 10 divisions from 1000
+std_0352	9 0 - 4 5 * 2 =	90	-	long: (90-45)*2
+std_0353	1 + 1 = undo redo + 1 =	3	-	long: undo redo then +1
+std_0354	6 sqrt * 6 =	14.69693845669907	-	long: √6 *6
+std_0355	2 5 0 + 2 5 0 = 5 00 =	750	-	CORRECTED: [equals] the fresh entry becomes 500. Equals still repeats +250.
+std_0356	1 ms+ ac 2 ms+ ac 3 ms+ mr	6	-	long: mem across ac
+std_0357	8 / 8 / 8 / 8 =	0.015625	-	long: /8 thrice after 8/8
+std_0358	0 . 5 / 0 . 2 5 =	2	-	long: halves quarters
+std_0359	1 2 * 1 2 = + 1 2 =	156	-	long: 144+12
+std_0360	9 + 1 = * =	100	-	long: 10*=100
+std_0361	5 - 9 = neg	4	-	long: negate -4 -> 4? 5-9=-4; neg -> 4
+std_0362	2 00 * 3 + 4 00 / 2 =	500	-	long: ((200*3)+400)/2=500
+std_0363	1 8 / 3 * 2 + 4 =	16	-	long: ((18/3)*2)+4
+std_0364	7 + 7 = 7 * 7 = 7 - 7 =	0	-	long: three statements
+std_0365	4 sqrt + 5 sqrt =	4.23606797749979	-	long: 2+√5
+std_0366	1 0 0 0 0 0 0 * 0 . 0 0 0 0 0 0 1 =	0.1	-	CORRECTED: [chain] the operands are 1,000,000 and 0.0000001. Their product is 0.1.
+std_0367	3 3 + 3 3 + 3 3 =	99	-	long: three 33s
+std_0368	2 * 5 = / 2 = / 2 = / 2 =	1.25	-	long: 10/2/2/2
+std_0369	9 ms+ 1 / 0 = ac 1 + mr =	10	-	long: error ac then use mem
+std_0370	6 + 4 = 5 * 5 = 2 + 2 + 2 =	6	-	long: three phases
+std_0371	1 . 5 * 2 . 5 * 3 . 5 =	13.125	-	long: three decimals
+std_0372	8 0 - 2 0 % = * 2 5 %	0.25	-	CORRECTED: [percent] 64 × 25% displays the converted rhs 0.25 until Equals.
+std_0373	8 0 - 2 0 % =	64	-	long: 80-20%
+std_0374	1 + 2 + 3 = ms+ 4 + 5 + 6 = ms+ mr	21	-	long: mem 6+15=21
+std_0375	2 4 / 8 * 3 - 1 =	8	-	long: ((24/8)*3)-1
+std_0376	0 0 0 1 + 0 0 0 2 =	3	-	long: leading zeros add
+std_0377	9 9 9 9 / 9 9 9 9 =	1	-	long: identical ratio
+std_0378	5 * 2 + 3 * 4 - 1 =	51	-	CORRECTED: [chain] immediate execution gives ((5 × 2 + 3) × 4) − 1 = 51.
+std_0379	2 sqrt sqrt * 4 =	4.756828460010884	-	CORRECTED: [precision] the two roots give the fourth root of 2, then multiply by 4 before display rounding.
+std_0380	1 4 del 5 * 3 =	45	-	long: 15*3
+std_0381	7 0 + 1 0 % = 8 0 - 1 0 % =	72	-	long: two pct calcs fresh? digit 8 after = starts fresh
+std_0382	7 0 + 1 0 % =	77	-	long: 70+10%
+std_0383	7 0 + 1 0 % = 8 0 - 1 0 % =	72	-	long: then fresh 80-10%
+std_0384	3 * = + 1 =	10	-	long: 9+1
+std_0385	1 2 3 4 5 6 7 8 * 0 + 9 =	9	-	long: wipe with *0
+std_0386	4 + 5 = undo 6 =	60	-	CORRECTED: [mpc] undoing Equals restores the entered rhs 5. The next digit appends to make 56, so 4 + 56 = 60.
+std_0387	2 5 6 / 2 / 2 / 2 / 2 / 2 / 2 / 2 / 2 =	1	-	long: 256/2^8
+std_0388	9 - 8 - 7 + 6 * 2 =	0	-	long: ((((9-8)-7)+6)*2)=0
+std_0389	1 ms+ 2 + mr =	3	-	long: 2+1
+std_0390	0 . 1 + 0 . 2 + 0 . 3 + 0 . 4 =	1	-	long: tenths sum
+std_0391	8 * 7 = - 6 = / 5 =	10	-	long: (56-6)/5
+std_0392	5 5 5 5 + 4 4 4 4 =	9,999	-	long: 5555+4444
+std_0394	2 + 2 * 2 + 2 * 2 + 2 * 2 =	44	-	long: immediate chain to 44
+std_0396	1 0 0 ms- ac 4 0 + mr =	-60	-	long: -100 + 40 via mem
+std_0397	3 3 * 3 = + 3 =	102	-	long: 99+3
+std_0398	1 / 8 = * 8 =	1	-	long: inverse mul
+std_0399	6 4 sqrt * 6 4 sqrt =	64	-	long: 8*8
+std_0400	2 0 0 0 / 2 5 =	80	-	long: 2000/25
+std_0401	9 ac 9 ac 9 * 9 =	81	-	long: ac spam
+std_0402	1 + 2 = 3 + 4 = 5 + 6 = 7 + 8 =	15	-	long: four fresh adds
+std_0403	4 * 5 * 6 / 3 / 2 =	20	-	long: 120/3/2
+std_0404	0 . 8 * 0 . 8 =	0.64	-	long: 0.8^2
+std_0405	1 5 + 1 5 + 1 5 = / 3 =	15	-	long: avg via sum/3
+std_0406	2 neg + 2 = * 2 neg =	0	-	long: (-2+2)*-2=0
+std_0407	9 9 9 + 1 = * 2 =	2,000	-	long: 1000*2
+std_0408	5 0 / 4 = * 8 =	100	-	long: 12.5*8
+std_0409	1 2 3 ms+ 4 5 6 ms+ mr	579	-	long: 123+456
+std_0410	7 * 8 * 9 = + 1 0 =	514	-	long: 504+10
+std_0411	3 / 2 / 2 / 2 =	0.375	-	long: 3/8
+std_0412	1 0 - 3 = - 3 = - 3 =	1	-	long: after= sub chain
+std_0413	2 5 % * 2 5 %	0.25	-	CORRECTED: [percent] bare 25% gives zero. The second Percent displays 0.25 as the rhs until Equals.
+std_0414	8 + 0 . 5 = * 2 =	17	-	long: 8.5*2
+std_0415	9 0 0 / 3 / 3 / 3 =	33.33333333333333	-	long: 900/27
+std_0416	1 + 1 * 1 + 1 * 1 + 1 =	4	-	CORRECTED: [chain] the running values are 2, 2, 3, 3 and 4.
+std_0417	6 ms+ 6 ms- 6 ms+ mr	6	-	long: net +6
+std_0418	4 4 4 / 4 4 4 * 2 =	2	-	long: 1*2
+std_0419	2 sqrt + 3 sqrt = * 2 =	6.292528739883945	-	CORRECTED: [precision] twice the sum of sqrt(2) and sqrt(3) is about 6.29253, rounded at the final display.
+std_0420	1 0 0 0 - 1 = / 3 =	333	-	long: 999/3
+std_0421	5 + 5 + 5 = = = =	30	-	long: 15 +5x3 =30
+std_0422	2 2 * 2 2 = - 2 2 =	462	-	long: 484-22
+std_0423	0 . 0 5 * 2 0 0 =	10	-	long: 0.05*200
+std_0424	8 / 5 = + 2 = * 5 =	18	-	long: (1.6+2)*5
+std_0425	3 6 sqrt - 1 =	5	-	long: 6-1
+std_0426	1 1 + 1 1 + 1 1 + 1 1 =	44	-	long: four 11s
+std_0427	9 * 0 = 1 / 0 = 2 + 2 =	4	-	long: multiple recoveries
+std_0428	7 5 + 2 5 % =	93.75	-	long: 75+25%
+std_0430	2 * 2 * 2 = undo * 3 =	24	-	CORRECTED: [mpc] Undo restores 4 × 2 with the rhs entered. The next Multiply commits 8, then 8 × 3 = 24.
+std_0431	1 6 * 1 6 =	256	-	long: 16^2
+std_0432	1 6 * 1 6 = sqrt	16	-	long: sqrt 256
+std_0433	5 0 0 - 2 0 0 - 1 0 0 =	200	-	long: 500-200-100
+std_0434	3 + 6 / 3 * 2 =	6	-	long: ((3+6)/3)*2=6
+std_0435	2 00 + 2 00 * 2 =	800	-	long: (200+200)*2
+std_0436	1 . 2 5 0 * 8 =	10	-	long: trailing0 in entry *8
+std_0437	9 / 2 = * 2 =	9	-	long: round-trip
+std_0438	4 + 4 * 4 + 4 =	36	-	long: ((4+4)*4)+4
+std_0439	1 2 3 4 + 8 7 6 5 =	9,999	-	long: 1234+8765
+std_0440	0 + 0 + 0 + 1 =	1	-	long: zeros then one
+std_0441	2 5 * = / 5 =	125	-	long: 25*=625 /5=125
+std_0442	8 1 sqrt sqrt	3	-	long: √√81
+std_0444	6 / 3 + 6 / 3 =	2.666666666666667	-	CORRECTED: [chain] immediate execution gives (6 / 3 + 6) / 3 = 8/3.
+std_0445	1 0 ms+ 2 * mr =	20	-	long: 2*10
+std_0446	9 9 - 9 9 * 2 =	0	-	long: (99-99)*2
+std_0447	3 . 1 4 * 2 =	6.28	-	long: pi-ish*2
+std_0448	5 5 + 5 5 = 5 5 - 5 5 =	0	-	long: two calcs
+std_0450	1 + 2 + 3 + 4 + 5 + 6 + 7 =	28	-	long: sum 1..7
+std_0451	8 * 8 * 8 =	512	-	long: 8^3
+std_0453	1 / 3 = ms+ 1 / 3 = ms+ 1 / 3 = ms+ mr	1	-	long: three thirds via mem
+std_0454	2 4 * 3 / 8 + 1 =	10	-	long: ((24*3)/8)+1
+std_0456	5 del + 5 =	5	-	del: 5 del ->0; +5 =5
+std_0457	9 0 / 1 2 =	7.5	-	long: 90/12
+std_0459	2 + 2 = * =	16	-	long: 4*=16
+std_0460	2 + 2 = * = + =	32	-	long: 16+=32
+std_0461	1 0 0 0 0 0 / 1 0 0 0 =	100	-	CORRECTED: [chain] the entered numerator is 100,000, so dividing by 1,000 gives 100.
+std_0462	7 + 2 . 5 = * 2 =	19	-	long: 9.5*2
+std_0463	3 ms+ 4 ms+ 5 ms- mr	2	-	long: 3+4-5
+std_0464	1 2 / 4 * 5 - 3 =	12	-	long: ((12/4)*5)-3
+std_0465	0 . 9 + 0 . 1 =	1	-	long: 0.9+0.1
+std_0466	8 8 8 / 8 =	111	-	long: 888/8
+std_0467	2 * 3 + 4 * 5 + 6 =	56	-	long: ((((2*3)+4)*5)+6)
+std_0468	1 5 sqrt * 1 5 sqrt =	15	-	long: √15*√15
+std_0469	4 0 + 1 0 = 5 0 - 1 0 = 6 0 * 2 =	120	-	long: three statements end 120
+std_0471	9 / 0 = undo	0	9 ÷	VERIFIED: [mpc] undoing the failing Equals restores the entered 0 with 9 ÷ pending.
+std_0472	6 4 / 8 / 2 / 2 =	2	-	long: 64/8/2/2
+std_0473	1 + 9 = * 1 0 = - 1 =	99	-	long: 10*10-1
+std_0474	2 5 0 ms+ 2 5 0 ms+ mr / 2 =	250	-	long: 500/2
+std_0475	3 . 3 * 3 =	9.9	-	long: 3.3*3
+std_0476	1 2 3 + 4 5 6 + 7 8 9 =	1,368	-	long: 123+456+789
+std_0477	2 / 5 * 5 / 2 =	1	-	long: cancel
+std_0478	8 + 8 + 8 = / 4 =	6	-	long: 24/4
+std_0479	9 * 9 + 9 * 9 =	810	-	long: ((81)+9)*9
+std_0480	5 0 0 0 - 1 2 3 4 =	3,766	-	long: 5000-1234
+std_0481	1 . 0 0 1 * 1 . 0 0 1 =	1.002001	-	long: near-one square
+std_0483	7 / 8 = ms+ 1 / 8 = ms+ mr	1	-	long: 7/8+1/8 via mem
+std_0484	2 2 2 * 3 =	666	-	long: 222*3
+std_0485	1 0 * 1 . 5 = + 5 =	20	-	long: 15+5
+std_0486	4 / 2 * 4 / 2 * 4 / 2 =	8	-	long: alternating
+std_0487	9 9 9 9 9 + 1 =	100,000	-	long: 99999+1
+std_0488	6 * 7 = 8 * 9 =	72	-	long: two muls
+std_0489	0 . 2 5 + 0 . 2 5 + 0 . 2 5 + 0 . 2 5 =	1	-	long: four quarters
+std_0490	3 + 3 * 3 + 3 * 3 =	63	-	CORRECTED: [chain] immediate execution gives ((3 + 3) × 3 + 3) × 3 = 63.
+std_0491	1 2 ms+ 3 4 ms+ 5 6 ms- mr	-10	-	long: 12+34-56
+std_0492	2 5 * 4 + 2 5 * 4 =	500	-	long: ((100)+25)*4=500
+std_0493	8 1 / 9 / 3 =	3	-	long: 81/9/3
+std_0494	1 + 2 * 3 * 4 * 5 =	180	-	long: ((1+2)*3*4*5)
+std_0495	9 - 1 * 2 =	16	-	long: (9-1)*2
+std_0496	0 . 7 5 / 0 . 2 5 =	3	-	long: 0.75/0.25
+std_0497	5 5 5 5 5 / 5 =	11,111	-	long: 55555/5
+std_0498	2 + ac 3 * 3 =	9	-	long: ac then 3*3
+std_0499	1 6 + 9 = sqrt	5	-	long: sqrt25
+std_0500	4 * 4 * 4 * 4 =	256	-	long: 4^4
+std_0501	1 0 0 - 2 5 - 2 5 - 2 5 =	25	-	long: subtract three 25s
+std_0502	3 . 5 + 4 . 5 * 2 =	16	-	long: (3.5+4.5)*2
+std_0503	2 ms+ 2 * 2 * 2 * 2 = + mr =	18	-	long: 16+2
+std_0504	9 / 6 * 2 + 1 =	4	-	long: ((9/6)*2)+1
+std_0505	1 1 1 1 * 9 =	9,999	-	long: 1111*9
+std_0506	7 + 8 + 9 = - 4 =	20	-	long: 24-4
+std_0507	0 . 1 2 5 * 8 =	1	-	long: 1/8 *8
+std_0508	5 * 5 * 5 = / 5 =	25	-	long: 125/5
+std_0509	2 0 0 + 2 0 0 + 2 0 0 = / 3 =	200	-	long: average
+std_0510	8 - 2 * 3 / 2 =	9	-	long: ((8-2)*3)/2
+std_0511	1 3 * 1 3 =	169	-	long: 13^2
+std_0512	6 0 / 1 . 5 =	40	-	long: 60/1.5
+std_0513	4 + 5 + 6 = * 2 = - 1 0 =	20	-	long: 15*2-10
+std_0514	9 0 0 0 / 3 0 =	300	-	long: 9000/30
+std_0515	2 . 5 * 2 . 5 * 2 . 5 =	15.625	-	long: 2.5^3
+std_0516	1 + 1 + 1 = * 1 + 1 =	4	-	long: 3*1+1 immediate (3*1)+1=4
+std_0517	7 2 / 8 / 3 =	3	-	long: 72/8/3
+std_0518	5 0 0 ms+ ac mr / 4 =	125	-	long: 500/4
+std_0519	3 * 4 + 5 * 6 =	102	-	CORRECTED: [chain] immediate execution gives (3 × 4 + 5) × 6 = 102.
+std_0520	1 0 0 1 * 9 =	9,009	-	long: 1001*9
+std_0522	8 / 4 + 8 / 4 =	2.5	-	long: ((8/4)+8)/4=2.5
+std_0523	2 5 6 * 2 =	512	-	long: 256*2
+std_0524	9 + 9 * 9 + 9 =	171	-	long: ((18)*9)+9
+std_0525	1 . 5 / 0 . 5 * 0 . 5 =	1.5	-	long: (3)*0.5
+std_0526	4 4 + 4 4 + 4 4 + 4 4 =	176	-	long: four 44s
+std_0527	6 / 2 * 3 / 2 * 3 =	13.5	-	long: chain
+std_0528	1 2 5 * 8 =	1,000	-	long: 125*8
+std_0529	3 0 - 1 2 * 3 =	54	-	long: (30-12)*3
+std_0530	0 . 0 0 4 * 2 5 0 =	1	-	long: 0.004*250
+std_0531	9 * 8 * 7 = / 6 =	84	-	long: 504/6
+std_0532	2 + 4 + 6 + 8 = / 2 =	10	-	long: 20/2
+std_0533	1 1 * 1 1 =	121	-	long: 11^2
+std_0534	5 0 / 8 = * 8 =	50	-	long: round trip
+std_0535	7 - 2 - 2 - 2 =	1	-	long: 7-2-2-2
+std_0536	3 . 1 4 1 5 * 2 =	6.283	-	long: pi*2 truncated entry
+std_0537	8 0 0 / 2 5 =	32	-	long: 800/25
+std_0538	1 + 3 * 5 * 7 =	140	-	long: ((1+3)*5)*7
+std_0539	2 2 2 + 3 3 3 + 4 4 4 =	999	-	long: 222+333+444
+std_0540	6 * 6 = - 6 = / 6 =	5	-	long: (36-6)/6
+std_0541	0 . 5 * 0 . 5 * 0 . 5 * 0 . 5 =	0.0625	-	long: 0.5^4
+std_0542	9 9 / 3 + 1 =	34	-	long: (33)+1
+std_0543	4 * 9 = + 4 =	40	-	long: 36+4
+std_0544	1 2 5 0 / 2 / 5 =	125	-	long: 1250/2/5
+std_0545	3 + 5 * 2 - 4 / 2 =	6	-	long: ((((3+5)*2)-4)/2)=6
+std_0546	7 * 1 1 =	77	-	long: 7*11
+std_0547	1 0 0 0 - 2 5 0 - 2 5 0 =	500	-	long: 1000-250-250
+std_0548	2 . 2 * 2 . 2 =	4.84	-	long: 2.2^2
+std_0549	5 + 5 * 5 + 5 * 5 =	275	-	CORRECTED: [chain] immediate execution gives ((5 + 5) × 5 + 5) × 5 = 275.
+std_0550	8 / 2 + 3 * 4 =	28	-	long: ((4+3)*4)
+std_0551	9 6 / 1 2 * 3 =	24	-	long: (8)*3
+std_0552	1 . 2 5 + 2 . 7 5 =	4	-	long: 1.25+2.75
+std_0553	3 0 * 3 0 = / 2 5 =	36	-	long: 900/25
+std_0554	2 + 8 / 2 * 3 =	15	-	long: ((2+8)/2)*3
+std_0555	4 5 / 9 * 8 =	40	-	long: 5*8
+std_0556	1 0 0 + 1 0 0 * 0 =	0	-	long: (200)*0
+std_0557	6 6 6 / 6 / 3 =	37	-	long: 111/3
+std_0558	2 5 + 7 5 = * 2 =	200	-	long: 100*2
+std_0559	1 / 2 * 3 / 4 * 5 / 6 =	0.3125	-	long: progressive
+std_0560	9 - 3 * 3 - 3 =	15	-	long: ((6)*3)-3=15
+std_0561	8 * 1 . 2 5 =	10	-	long: 8*1.25
+std_0562	1 4 4 sqrt / 2 =	6	-	long: 12/2
+std_0563	5 5 * 2 + 1 0 =	120	-	long: 110+10
+std_0565	3 / 5 = ms+ 2 / 5 = ms+ mr	1	-	long: 3/5+2/5 mem
+std_0566	2 0 * 2 0 * 2 0 =	8,000	-	long: 20^3
+std_0567	1 8 / 9 + 2 * 4 =	16	-	long: ((2)+2)*4
+std_0568	7 5 - 2 5 * 3 =	150	-	long: (50)*3
+std_0569	0 . 3 3 3 * 3 =	0.999	-	long: almost 1
+std_0570	4 + 4 + 4 + 4 + 4 =	20	-	long: five 4s
+std_0571	1 2 8 / 2 / 2 / 2 / 2 / 2 / 2 / 2 =	1	-	long: 128/2^7
+std_0572	9 * 2 + 1 * 2 + 1 =	39	-	long: ((((18)+1)*2)+1)
+std_0573	5 . 5 * 4 =	22	-	long: 5.5*4
+std_0574	3 6 / 4 / 3 =	3	-	long: 9/3
+std_0575	1 0 + 2 0 + 3 0 = * 2 =	120	-	long: 60*2
+std_0576	8 - 4 / 2 * 6 =	12	-	long: ((4)/2)*6=12
+std_0577	2 7 / 3 * 2 =	18	-	long: 9*2
+std_0578	1 . 5 + 1 . 5 * 4 =	12	-	long: (3)*4
+std_0579	6 0 0 / 2 4 =	25	-	long: 600/24
+std_0580	4 * 3 + 2 * 5 =	70	-	long: ((12)+2)*5
+std_0581	9 9 / 1 1 =	9	-	long: 99/11
+std_0582	2 + 6 * 3 / 4 =	6	-	long: ((8)*3)/4=6
+std_0583	1 5 * 1 6 =	240	-	long: 15*16
+std_0584	5 0 0 + 5 0 0 / 4 =	250	-	long: (1000)/4
+std_0585	3 * 3 * 3 + 3 =	30	-	long: 27+3
+std_0586	8 4 / 7 * 2 =	24	-	long: 12*2
+std_0587	1 + 4 * 2 - 3 / 3 =	2.333333333333333	-	CORRECTED: [chain] immediate execution gives ((1 + 4) × 2 − 3) / 3 = 7/3.
+std_0588	2 2 * 4 . 5 =	99	-	long: 22*4.5
+std_0589	9 0 - 1 5 * 2 =	150	-	long: 75*2
+std_0590	1 2 / 5 * 2 . 5 =	6	-	long: 2.4*2.5
+std_0591	7 + 7 * 7 - 7 =	91	-	long: ((14)*7)-7
+std_0592	4 0 0 * 0 . 2 5 =	100	-	long: 400*0.25
+std_0593	6 / 4 * 8 / 3 =	4	-	long: ((1.5)*8)/3=4
+std_0594	1 3 + 1 4 + 1 5 =	42	-	long: 13+14+15
+std_0595	2 * 9 / 3 * 4 =	24	-	long: ((18)/3)*4
+std_0596	5 5 - 1 1 * 4 =	176	-	long: 44*4
+std_0597	0 . 6 / 0 . 2 * 0 . 5 =	1.5	-	long: 3*0.5
+std_0598	8 + 1 2 / 4 * 2 =	10	-	long: ((20)/4)*2=10
+std_0599	3 3 * 3 - 9 =	90	-	long: 99-9
+std_0600	1 0 0 / 8 * 2 =	25	-	long: 12.5*2
+std_0601	9 + 6 / 3 * 5 =	25	-	long: ((15)/3)*5
+std_0602	2 . 5 / 5 * 8 =	4	-	long: 0.5*8
+std_0603	4 8 / 6 + 2 * 3 =	30	-	long: ((8)+2)*3
+std_0604	7 * 6 - 2 / 4 =	10	-	long: ((42)-2)/4=10
+std_0605	1 1 * 1 2 - 3 2 =	100	-	long: 132-32
+std_0606	0 . 4 * 0 . 4 / 0 . 2 =	0.8	-	long: 0.16/0.2
+std_0607	5 + 1 5 * 2 / 5 =	8	-	long: ((20)*2)/5=8
+std_0608	9 6 / 4 / 4 =	6	-	long: 24/4
+std_0609	3 * 8 + 6 / 2 =	15	-	long: ((24)+6)/2
+std_0610	2 5 / 5 + 5 * 3 =	30	-	long: ((5)+5)*3
+std_0611	1 . 2 * 1 . 5 * 2 =	3.6	-	long: 1.8*2
+std_0612	6 4 - 1 6 / 4 =	12	-	long: ((48)/4)=12
+std_0613	8 * 5 - 1 0 * 2 =	60	-	long: ((40)-10)*2
+std_0614	4 5 / 5 * 3 - 7 =	20	-	long: ((9)*3)-7
+std_0615	2 + 1 0 / 3 * 6 =	24	-	long: ((12)/3)*6
+std_0616	7 2 - 2 4 * 2 =	96	-	long: 48*2
+std_0617	0 . 8 / 4 * 1 0 =	2	-	long: 0.2*10
+std_0618	5 * 9 / 3 + 6 =	21	-	long: ((45)/3)+6
+std_0619	1 8 + 2 7 / 9 =	5	-	long: (45)/9
+std_0620	4 * 4 / 8 * 6 =	12	-	long: ((16)/8)*6
+std_0621	9 0 / 5 - 8 * 2 =	20	-	long: ((18)-8)*2
+std_0622	3 . 6 / 1 . 2 * 5 =	15	-	long: 3*5
+std_0623	2 4 + 1 6 / 8 * 5 =	25	-	long: ((40)/8)*5
+std_0624	6 * 5 - 1 2 / 3 =	6	-	long: ((30)-12)/3=6
+std_0625	1 5 * 3 / 9 + 4 =	9	-	long: ((45)/9)+4
+std_0626	8 / 1 6 * 4 + 1 =	3	-	long: ((0.5)*4)+1
+std_0627	2 7 + 9 / 4 * 2 =	18	-	long: ((36)/4)*2
+std_0628	5 0 - 2 0 / 5 * 4 =	24	-	long: ((30)/5)*4
+std_0629	3 * 3 / 2 * 4 =	18	-	long: ((9)/2)*4=18
+std_0630	1 2 * 5 - 2 0 / 4 =	10	-	long: ((60)-20)/4=10
+std_0631	9 / 2 * 4 - 8 =	10	-	long: ((4.5)*4)-8
+std_0632	4 + 8 * 3 / 6 =	6	-	long: ((12)*3)/6=6
+std_0633	2 1 / 3 * 5 - 1 0 =	25	-	long: ((7)*5)-10
+std_0634	0 . 5 * 1 2 / 3 + 2 =	4	-	long: ((6)/3)+2
+std_0635	8 * 3 / 4 - 1 =	5	-	long: ((24)/4)-1
+std_0636	1 6 + 8 / 4 * 3 =	18	-	long: ((24)/4)*3
+std_0637	5 * 6 / 2 + 7 =	22	-	long: ((30)/2)+7
+std_0638	3 6 - 1 2 * 3 / 4 =	18	-	long: ((24)*3)/4=18
+std_0639	2 / 8 * 1 6 + 3 =	7	-	long: ((0.25)*16)+3
+std_0640	9 * 4 / 6 - 2 =	4	-	long: ((36)/6)-2
+std_0641	1 4 + 7 * 2 / 7 =	6	-	long: ((21)*2)/7=6
+std_0642	4 . 5 * 2 / 3 + 1 =	4	-	long: ((9)/3)+1
+std_0643	8 0 / 5 * 2 - 1 2 =	20	-	long: ((16)*2)-12
+std_0644	3 + 9 * 4 / 8 =	6	-	long: ((12)*4)/8=6
+std_0645	2 5 * 2 / 5 + 8 =	18	-	long: ((50)/5)+8
+std_0646	6 / 3 * 9 - 1 2 =	6	-	long: ((2)*9)-12
+std_0647	1 0 + 2 0 * 3 / 5 =	18	-	long: ((30)*3)/5=18
+std_0648	7 * 2 / 4 + 9 =	12.5	-	long: ((14)/4)+9
+std_0649	4 2 / 6 * 5 - 1 5 =	20	-	long: ((7)*5)-15
+std_0650	0 . 2 5 * 8 / 2 + 3 =	4	-	long: ((2)/2)+3
+std_0651	9 - 6 * 5 / 3 =	5	-	long: ((3)*5)/3=5
+std_0652	1 8 * 2 / 6 + 5 =	11	-	long: ((36)/6)+5
+std_0653	5 / 2 * 6 - 4 =	11	-	long: ((2.5)*6)-4
+std_0654	3 0 + 1 5 / 5 * 2 =	18	-	long: ((45)/5)*2
+std_0655	8 * 4 / 1 6 * 5 =	10	-	long: ((32)/16)*5
+std_0656	2 7 / 9 + 6 * 2 =	18	-	long: ((3)+6)*2
+std_0657	4 / 5 * 1 0 + 2 =	10	-	long: ((0.8)*10)+2
+std_0658	1 6 - 4 * 4 / 8 =	6	-	long: ((12)*4)/8=6
+std_0659	9 / 3 + 9 / 3 =	4	-	long: ((3)+9)/3=4
+std_0660	2 * 1 5 / 6 - 1 =	4	-	long: ((30)/6)-1
+std_0661	5 4 / 9 * 2 + 3 =	15	-	long: ((6)*2)+3
+std_0662	0 . 7 5 * 4 / 2 =	1.5	-	long: (3)/2
+std_0663	1 2 + 2 4 / 6 * 5 =	30	-	long: ((36)/6)*5
+std_0664	8 - 2 / 2 * 7 =	21	-	long: ((6)/2)*7
+std_0665	3 * 1 2 / 4 - 5 =	4	-	long: ((36)/4)-5
+std_0666	4 5 + 1 5 / 5 * 4 =	48	-	long: ((60)/5)*4
+std_0667	6 / 8 * 4 + 5 =	8	-	long: ((0.75)*4)+5
+std_0668	2 0 * 3 / 5 - 4 =	8	-	long: ((60)/5)-4
+std_0669	9 + 3 * 2 / 4 =	6	-	long: ((12)*2)/4=6
+std_0670	1 5 / 3 * 8 - 2 0 =	20	-	long: ((5)*8)-20
+std_0671	0 . 5 / 0 . 5 * 0 . 5 =	0.5	-	long: 1*0.5
+std_0672	7 + 1 4 / 7 * 3 =	9	-	long: ((21)/7)*3
+std_0673	4 * 1 0 / 8 + 6 =	11	-	long: ((40)/8)+6
+std_0674	3 6 / 6 * 4 - 9 =	15	-	long: ((6)*4)-9
+std_0675	2 / 4 * 1 0 + 7 =	12	-	long: ((0.5)*10)+7
+std_0676	8 + 1 6 / 4 * 2 =	12	-	long: ((24)/4)*2
+std_0677	5 * 8 / 1 0 - 1 =	3	-	long: ((40)/10)-1
+std_0678	1 2 * 3 / 9 + 8 =	12	-	long: ((36)/9)+8
+std_0679	9 / 6 * 8 - 4 =	8	-	long: ((1.5)*8)-4
+std_0680	4 + 2 0 / 4 * 3 =	18	-	long: ((24)/4)*3
+std_0681	6 * 9 / 3 - 8 =	10	-	long: ((54)/3)-8
+std_0682	3 / 6 * 1 2 + 4 =	10	-	long: ((0.5)*12)+4
+std_0683	1 0 + 3 0 / 5 * 2 =	16	-	long: ((40)/5)*2
+std_0684	8 * 6 / 4 + 5 =	17	-	long: ((48)/4)+5
+std_0685	2 4 / 8 * 6 - 6 =	12	-	long: ((3)*6)-6
+std_0686	0 . 2 5 / 0 . 5 * 8 =	4	-	long: 0.5*8
+std_0687	5 + 2 5 / 5 * 4 =	24	-	long: ((30)/5)*4
+std_0688	7 * 4 / 2 - 6 =	8	-	long: ((28)/2)-6
+std_0689	1 8 / 9 * 7 + 2 =	16	-	long: ((2)*7)+2
+std_0690	4 / 2 * 9 - 8 =	10	-	long: ((2)*9)-8
+std_0691	6 + 1 2 / 3 * 5 =	30	-	long: ((18)/3)*5
+std_0692	9 * 5 / 3 + 4 =	19	-	long: ((45)/3)+4
+std_0693	3 0 / 5 * 4 - 1 0 =	14	-	long: ((6)*4)-10
+std_0694	2 / 5 * 1 5 + 1 =	7	-	long: ((0.4)*15)+1
+std_0695	8 + 4 / 2 * 6 =	36	-	long: ((12)/2)*6
+std_0696	5 * 1 2 / 6 - 3 =	7	-	long: ((60)/6)-3
+std_0697	1 6 / 4 * 5 + 2 =	22	-	long: ((4)*5)+2
+std_0698	9 - 3 / 2 * 4 =	12	-	long: ((6)/2)*4
+std_0699	4 * 7 / 2 + 1 =	15	-	long: ((28)/2)+1
+std_0700	2 1 / 7 * 6 - 8 =	10	-	long: ((3)*6)-8
+std_0701	0 . 8 / 0 . 4 * 3 =	6	-	long: 2*3
+std_0702	6 + 1 8 / 3 * 2 =	16	-	long: ((24)/3)*2
+std_0703	8 * 9 / 6 - 5 =	7	-	long: ((72)/6)-5
+std_0704	3 / 4 * 1 6 + 2 =	14	-	long: ((0.75)*16)+2
+std_0705	1 5 + 1 5 / 5 * 3 =	18	-	long: ((30)/5)*3
+std_0706	7 * 3 / 7 + 6 =	9	-	long: ((21)/7)+6
+std_0707	4 0 / 8 * 3 - 5 =	10	-	long: ((5)*3)-5
+std_0708	2 / 8 * 2 0 + 4 =	9	-	long: ((0.25)*20)+4
+std_0709	9 + 9 / 3 * 4 =	24	-	long: ((18)/3)*4
+std_0710	5 * 1 0 / 4 - 6 =	6.5	-	long: ((50)/4)-6
+std_0711	1 2 / 3 * 7 + 1 =	29	-	long: ((4)*7)+1
+std_0712	8 - 4 / 4 * 9 =	9	-	long: ((4)/4)*9
+std_0713	6 * 8 / 4 + 3 =	15	-	long: ((48)/4)+3
+std_0714	3 3 / 3 * 2 - 4 =	18	-	long: ((11)*2)-4
+std_0715	0 . 6 / 0 . 3 * 2 =	4	-	long: 2*2
+std_0716	4 + 1 6 / 2 * 3 =	30	-	long: ((20)/2)*3
+std_0717	9 * 6 / 9 - 2 =	4	-	long: ((54)/9)-2
+std_0718	2 / 3 * 9 + 5 =	11	-	long: ((0.666...)*9)+5 ≈11
+std_0719	1 4 + 2 8 / 7 * 2 =	12	-	long: ((42)/7)*2
+std_0720	5 * 4 / 8 + 9 =	11.5	-	long: ((20)/8)+9
+std_0721	2 4 / 6 * 5 - 5 =	15	-	long: ((4)*5)-5
+std_0722	0 . 9 / 0 . 3 * 0 . 5 =	1.5	-	long: 3*0.5
+std_0723	7 + 2 1 / 7 * 4 =	16	-	long: ((28)/7)*4
+std_0724	8 * 2 / 4 - 1 =	3	-	long: ((16)/4)-1
+std_0725	3 / 2 * 8 + 6 =	18	-	long: ((1.5)*8)+6
+std_0727	1 0 + 4 0 / 8 * 3 =	18.75	-	long: ((50)/8)*3
+std_0728	6 * 1 0 / 5 + 8 =	20	-	long: ((60)/5)+8
+std_0729	4 5 / 9 * 6 - 1 2 =	18	-	long: ((5)*6)-12
+std_0730	2 / 1 0 * 5 0 + 1 =	11	-	long: ((0.2)*50)+1
+std_0731	9 + 2 7 / 9 * 5 =	20	-	long: ((36)/9)*5
+std_0732	5 * 1 4 / 7 - 4 =	6	-	long: ((70)/7)-4
+std_0733	1 6 / 8 * 9 + 3 =	21	-	long: ((2)*9)+3
+std_0734	8 - 6 / 2 * 5 =	5	-	long: ((2)/2)*5=5
+std_0735	3 * 1 5 / 5 + 2 =	11	-	long: ((45)/5)+2
+std_0736	2 8 / 7 * 4 - 6 =	10	-	long: ((4)*4)-6
+std_0737	0 . 4 / 0 . 8 * 6 =	3	-	long: 0.5*6
+std_0738	4 + 2 4 / 8 * 6 =	21	-	long: ((28)/8)*6=21
+std_0739	7 * 8 / 4 + 2 =	16	-	long: ((56)/4)+2
+std_0740	3 5 / 5 * 3 - 9 =	12	-	long: ((7)*3)-9
+std_0741	2 / 6 * 1 8 + 3 =	9	-	long: ((1/3)*18)+3
+std_0742	9 + 1 8 / 6 * 4 =	18	-	long: ((27)/6)*4=18
+std_0743	5 * 1 6 / 8 - 3 =	7	-	long: ((80)/8)-3
+std_0744	1 2 / 4 * 8 + 4 =	28	-	long: ((3)*8)+4
+std_0745	8 - 8 / 4 * 6 =	0	-	long: ((0)/4)*6=0
+std_0746	6 * 1 2 / 8 + 7 =	16	-	long: ((72)/8)+7
+std_0747	4 2 / 6 * 3 - 9 =	12	-	long: ((7)*3)-9
+std_0748	0 . 3 / 0 . 6 * 4 =	2	-	long: 0.5*4
+std_0750	5 + 3 5 / 7 * 2 =	11.42857142857143	-	long: ((40)/7)*2
+std_0751	9 * 3 / 9 + 8 =	11	-	long: ((27)/9)+8
+std_0752	2 4 / 8 * 7 - 1 1 =	10	-	long: ((3)*7)-11
+std_0753	1 / 4 * 2 0 + 6 =	11	-	long: ((0.25)*20)+6
+std_0754	8 + 3 2 / 8 * 3 =	15	-	long: ((40)/8)*3
+std_0755	4 * 1 8 / 9 - 2 =	6	-	long: ((72)/9)-2
+std_0756	3 / 5 * 2 0 + 4 =	16	-	long: ((0.6)*20)+4
+std_0757	1 5 + 4 5 / 9 * 4 =	26.66666666666667	-	long: ((60)/9)*4
+std_0758	7 * 6 / 3 - 5 =	9	-	long: ((42)/3)-5
+std_0759	2 0 / 4 * 6 + 2 =	32	-	long: ((5)*6)+2
+std_0760	9 - 9 / 3 * 4 =	0	-	long: ((0)/3)*4
+std_0761	5 * 2 0 / 1 0 + 3 =	13	-	long: ((100)/10)+3
+std_0762	1 8 / 6 * 5 - 5 =	10	-	long: ((3)*5)-5
+std_0763	0 . 5 / 0 . 2 5 * 0 . 5 =	1	-	long: 2*0.5
+std_0764	6 + 3 0 / 6 * 4 =	24	-	long: ((36)/6)*4
+std_0765	8 * 1 5 / 5 - 7 =	17	-	long: ((120)/5)-7
+std_0766	4 / 8 * 1 6 + 5 =	13	-	long: ((0.5)*16)+5
+std_0767	2 1 + 1 4 / 7 * 5 =	25	-	long: ((35)/7)*5
+std_0768	3 * 1 6 / 4 + 2 =	14	-	long: ((48)/4)+2
+std_0769	2 7 / 3 * 2 - 8 =	10	-	long: ((9)*2)-8
+std_0770	0 . 1 / 0 . 2 * 8 =	4	-	long: 0.5*8
+std_0771	5 + 1 0 / 2 * 6 =	45	-	long: ((15)/2)*6=45
+std_0772	7 * 9 / 3 - 1 0 =	11	-	long: ((63)/3)-10
+std_0773	1 2 / 6 * 9 + 3 =	21	-	long: ((2)*9)+3
+std_0774	8 - 2 / 1 * 3 =	18	-	long: ((6)/1)*3
+std_0775	4 * 1 2 / 6 + 5 =	13	-	long: ((48)/6)+5
+std_0776	3 6 / 4 * 2 - 8 =	10	-	long: ((9)*2)-8
+std_0777	2 / 2 * 9 + 1 =	10	-	long: ((1)*9)+1
+std_0778	9 + 1 2 / 4 * 2 =	10.5	-	long: ((21)/4)*2=10.5
+std_0779	5 * 8 / 2 - 9 =	11	-	long: ((40)/2)-9
+std_0780	1 6 / 2 * 3 + 4 =	28	-	long: ((8)*3)+4
+std_0781	6 - 3 / 3 * 8 =	8	-	long: ((3)/3)*8
+std_0782	8 * 4 / 2 + 6 =	22	-	long: ((32)/2)+6
+std_0783	4 5 / 5 * 2 - 6 =	12	-	long: ((9)*2)-6
+std_0784	0 . 2 / 0 . 4 * 5 =	2.5	-	long: 0.5*5
+std_0785	3 + 2 7 / 9 * 6 =	20	-	long: ((30)/9)*6=20
+std_0786	9 * 8 / 6 + 1 =	13	-	long: ((72)/6)+1
+std_0787	2 / 4 * 1 2 + 8 =	14	-	long: ((0.5)*12)+8
+std_0788	1 5 + 3 0 / 6 * 2 =	15	-	long: ((45)/6)*2=15
+std_0789	7 * 5 / 5 - 2 =	5	-	long: ((35)/5)-2
+std_0790	2 4 / 3 * 2 + 6 =	22	-	long: ((8)*2)+6
+std_0791	8 - 4 / 8 * 1 0 =	5	-	long: ((4)/8)*10=5
+std_0792	6 * 7 / 2 + 4 =	25	-	long: ((42)/2)+4
+std_0793	3 0 / 6 * 5 - 1 0 =	15	-	long: ((5)*5)-10
+std_0794	0 . 8 / 0 . 2 * 0 . 5 =	2	-	long: 4*0.5
+std_0796	4 + 1 2 / 3 * 5 =	26.66666666666667	-	long: ((16)/3)*5
+std_0797	5 * 9 / 3 + 2 =	17	-	long: ((45)/3)+2
+std_0798	1 8 / 2 * 3 - 9 =	18	-	long: ((9)*3)-9
+std_0799	2 / 5 * 2 5 + 3 =	13	-	long: ((0.4)*25)+3
+std_0800	9 + 6 / 2 * 3 =	22.5	-	long: ((15)/2)*3=22.5
+std_0801	4 * 1 5 / 6 - 4 =	6	-	long: ((60)/6)-4
+std_0802	3 / 9 * 2 7 + 1 =	10	-	long: ((1/3)*27)+1
+std_0803	1 2 + 2 4 / 4 * 2 =	18	-	long: ((36)/4)*2
+std_0804	8 * 3 / 6 + 9 =	13	-	long: ((24)/6)+9
+std_0805	4 8 / 6 * 2 - 6 =	10	-	long: ((8)*2)-6
+std_0806	0 . 5 / 0 . 1 * 0 . 4 =	2	-	long: 5*0.4
+std_0808	6 + 1 8 / 9 * 7 =	18.66666666666667	-	long: ((24)/9)*7
+std_0809	7 * 1 2 / 4 - 8 =	13	-	long: ((84)/4)-8
+std_0810	2 / 8 * 2 4 + 5 =	11	-	long: ((0.25)*24)+5
+std_0812	9 + 3 6 / 6 * 2 =	15	-	long: ((45)/6)*2
+std_0813	5 * 1 8 / 9 + 4 =	14	-	long: ((90)/9)+4
+std_0814	1 6 / 4 * 6 - 8 =	16	-	long: ((4)*6)-8
+std_0815	8 - 8 / 2 * 3 =	0	-	long: ((0)/2)*3
+std_0816	4 * 9 / 6 + 7 =	13	-	long: ((36)/6)+7
+std_0817	3 3 / 3 * 4 - 1 2 =	32	-	long: ((11)*4)-12
+std_0818	0 . 6 / 0 . 2 * 0 . 5 =	1.5	-	long: 3*0.5
+std_0819	5 + 2 0 / 4 * 3 =	18.75	-	long: ((25)/4)*3
+std_0820	9 * 4 / 8 - 1 =	3.5	-	long: ((36)/8)-1
+std_0821	2 / 6 * 1 5 + 4 =	9	-	long: ((1/3)*15)+4
+std_0822	1 4 + 2 1 / 7 * 3 =	15	-	long: ((35)/7)*3
+std_0823	6 * 5 / 2 + 3 =	18	-	long: ((30)/2)+3
+std_0824	2 4 / 4 * 3 - 6 =	12	-	long: ((6)*3)-6
+std_0825	0 . 9 / 0 . 3 * 0 . 2 =	0.6	-	long: 3*0.2
+std_0826	8 + 1 6 / 2 * 2 =	24	-	long: ((24)/2)*2
+std_0827	3 * 1 4 / 7 + 5 =	11	-	long: ((42)/7)+5
+std_0828	4 0 / 5 * 2 - 6 =	10	-	long: ((8)*2)-6
+std_0829	1 / 5 * 2 0 + 2 =	6	-	long: ((0.2)*20)+2
+std_0830	7 + 1 4 / 2 * 2 =	21	-	long: ((21)/2)*2=21
+std_0831	5 * 1 2 / 4 - 5 =	10	-	long: ((60)/4)-5
+std_0832	1 8 / 3 * 4 + 2 =	26	-	long: ((6)*4)+2
+std_0833	9 - 6 / 6 * 9 =	4.5	-	long: ((3)/6)*9=4.5
+std_0834	4 * 8 / 2 + 9 =	25	-	long: ((32)/2)+9
+std_0835	2 7 / 9 * 5 - 5 =	10	-	long: ((3)*5)-5
+std_0836	0 . 4 / 0 . 2 * 0 . 5 =	1	-	long: 2*0.5
+std_0837	6 + 2 4 / 8 * 5 =	18.75	-	long: ((30)/8)*5
+std_0838	8 * 6 / 3 - 7 =	9	-	long: ((48)/3)-7
+std_0839	3 / 6 * 2 4 + 1 =	13	-	long: ((0.5)*24)+1
+std_0840	1 2 + 3 6 / 6 * 3 =	24	-	long: ((48)/6)*3
+std_0841	7 * 4 / 2 + 8 =	22	-	long: ((28)/2)+8
+std_0842	3 6 / 6 * 3 - 6 =	12	-	long: ((6)*3)-6
+std_0843	2 / 4 * 8 + 9 =	13	-	long: ((0.5)*8)+9
+std_0844	9 + 2 7 / 3 * 2 =	24	-	long: ((36)/3)*2
+std_0845	5 * 1 6 / 4 - 8 =	12	-	long: ((80)/4)-8
+std_0846	1 5 / 5 * 6 + 3 =	21	-	long: ((3)*6)+3
+std_0847	8 - 4 / 4 * 8 =	8	-	long: ((4)/4)*8
+std_0848	4 * 1 0 / 5 + 6 =	14	-	long: ((40)/5)+6
+std_0849	2 4 / 8 * 4 - 4 =	8	-	long: ((3)*4)-4
+std_0850	0 . 7 / 0 . 1 * 0 . 2 =	1.4	-	long: 7*0.2
+std_0852	5 + 1 5 / 3 * 4 =	26.66666666666667	-	long: ((20)/3)*4
+std_0853	9 * 5 / 5 + 7 =	16	-	long: ((45)/5)+7
+std_0854	2 0 / 4 * 3 - 5 =	10	-	long: ((5)*3)-5
+std_0855	1 / 2 * 1 4 + 3 =	10	-	long: ((0.5)*14)+3
+std_0856	8 + 2 4 / 4 * 2 =	16	-	long: ((32)/4)*2
+std_0857	6 * 9 / 3 - 9 =	9	-	long: ((54)/3)-9
+std_0858	4 / 2 * 7 + 5 =	19	-	long: ((2)*7)+5
+std_0859	3 0 + 1 2 / 6 * 5 =	35	-	long: ((42)/6)*5
+std_0860	7 * 8 / 4 - 6 =	8	-	long: ((56)/4)-6
+std_0861	1 6 / 4 * 2 + 8 =	16	-	long: ((4)*2)+8
+std_0862	9 - 3 / 1 * 2 =	12	-	long: ((6)/1)*2
+std_0863	5 * 6 / 3 + 9 =	19	-	long: ((30)/3)+9
+std_0864	2 1 / 3 * 4 - 8 =	20	-	long: ((7)*4)-8
+std_0865	0 . 5 / 0 . 5 * 3 =	3	-	long: 1*3
+std_0866	4 + 2 0 / 5 * 3 =	14.4	-	long: ((24)/5)*3=14.4
+std_0867	8 * 9 / 6 + 2 =	14	-	long: ((72)/6)+2
+std_0868	3 / 3 * 1 1 + 4 =	15	-	long: ((1)*11)+4
+std_0869	1 2 + 1 8 / 6 * 4 =	20	-	long: ((30)/6)*4
+std_0870	6 * 8 / 4 - 5 =	7	-	long: ((48)/4)-5
+std_0871	2 7 / 9 * 6 + 1 =	19	-	long: ((3)*6)+1
+std_0872	0 . 8 / 0 . 4 * 2 =	4	-	long: 2*2
+std_0873	5 + 2 5 / 5 * 2 =	12	-	long: ((30)/5)*2
+std_0874	9 * 6 / 2 - 1 0 =	17	-	long: ((54)/2)-10
+std_0875	1 5 / 3 * 5 + 2 =	27	-	long: ((5)*5)+2
+std_0876	8 - 2 / 2 * 4 =	12	-	long: ((6)/2)*4
+std_0877	4 * 1 2 / 3 + 1 =	17	-	long: ((48)/3)+1
+std_0878	3 6 / 6 * 2 - 4 =	8	-	long: ((6)*2)-4
+std_0879	2 / 2 * 8 + 7 =	15	-	long: ((1)*8)+7
+std_0880	9 + 9 / 3 * 3 =	18	-	long: ((18)/3)*3
+std_0881	5 * 1 0 / 2 - 7 =	18	-	long: ((50)/2)-7
+std_0882	1 6 / 8 * 5 + 6 =	16	-	long: ((2)*5)+6
+std_0883	7 - 3 / 2 * 4 =	8	-	long: ((4)/2)*4
+std_0884	6 * 9 / 6 + 4 =	13	-	long: ((54)/6)+4
+std_0885	2 4 / 3 * 2 - 6 =	10	-	long: ((8)*2)-6
+std_0886	0 . 6 / 0 . 3 * 1 =	2	-	long: 2*1
+std_0887	4 + 8 / 2 * 5 =	30	-	long: ((12)/2)*5
+std_0888	8 * 5 / 4 - 3 =	7	-	long: ((40)/4)-3
+std_0889	3 / 2 * 6 + 8 =	17	-	long: ((1.5)*6)+8
+std_0890	1 0 + 2 0 / 4 * 3 =	22.5	-	long: ((30)/4)*3
+std_0891	7 * 6 / 2 + 1 =	22	-	long: ((42)/2)+1
+std_0892	3 0 / 5 * 3 - 6 =	12	-	long: ((6)*3)-6
+std_0893	2 / 4 * 6 + 9 =	12	-	long: ((0.5)*6)+9
+std_0894	9 + 1 8 / 9 * 5 =	15	-	long: ((27)/9)*5
+std_0895	5 * 8 / 5 - 2 =	6	-	long: ((40)/5)-2
+std_0896	1 2 / 6 * 8 + 3 =	19	-	long: ((2)*8)+3
+std_0897	8 - 6 / 3 * 5 =	3.333333333333333	-	long: ((2)/3)*5
+std_0898	4 * 9 / 3 + 2 =	14	-	long: ((36)/3)+2
+std_0899	2 1 / 7 * 5 - 5 =	10	-	long: ((3)*5)-5
+std_0900	0 . 9 / 0 . 3 * 0 . 4 =	1.2	-	long: 3*0.4
+std_0901	6 + 1 2 / 4 * 6 =	27	-	long: ((18)/4)*6=27
+std_0902	9 * 3 / 3 - 4 =	5	-	long: ((27)/3)-4
+std_0903	2 / 5 * 1 0 + 8 =	12	-	long: ((0.4)*10)+8
+std_0905	1 5 + 1 0 / 5 * 4 =	20	-	long: ((25)/5)*4
+std_0906	8 * 4 / 8 + 7 =	11	-	long: ((32)/8)+7
+std_0907	3 6 / 9 * 4 - 6 =	10	-	long: ((4)*4)-6
+std_0908	1 / 8 * 1 6 + 2 =	4	-	long: ((0.125)*16)+2
+std_0909	7 + 7 / 7 * 7 =	14	-	long: ((14)/7)*7=14
+std_0910	5 * 1 5 / 3 - 1 0 =	15	-	long: ((75)/3)-10
+std_0911	1 4 / 2 * 3 + 5 =	26	-	long: ((7)*3)+5
+std_0912	9 - 1 / 2 * 8 =	32	-	long: ((8)/2)*8
+std_0913	4 * 6 / 3 + 8 =	16	-	long: ((24)/3)+8
+std_0914	2 8 / 4 * 2 - 6 =	8	-	long: ((7)*2)-6
+std_0915	0 . 2 / 0 . 5 * 3 =	1.2	-	long: 0.4*3
+std_0916	6 + 6 / 2 * 4 =	24	-	long: ((12)/2)*4
+std_0917	8 * 7 / 7 - 3 =	5	-	long: ((56)/7)-3
+std_0918	3 / 3 * 1 4 + 2 =	16	-	long: ((1)*14)+2
+std_0919	1 2 + 1 2 / 4 * 3 =	18	-	long: ((24)/4)*3
+std_0920	5 * 9 / 9 + 6 =	11	-	long: ((45)/9)+6
+std_0921	1 8 / 6 * 4 - 4 =	8	-	long: ((3)*4)-4
+std_0922	2 / 2 * 5 + 9 =	14	-	long: ((1)*5)+9
+std_0923	9 + 3 / 3 * 6 =	24	-	CORRECTED: [chain] immediate execution gives (9 + 3) / 3 × 6 = 24.
+std_0924	4 * 8 / 4 - 5 =	3	-	long: ((32)/4)-5
+std_0925	2 4 / 8 * 5 + 1 =	16	-	long: ((3)*5)+1
+std_0926	8 - 2 / 4 * 1 0 =	15	-	long: ((6)/4)*10=15
+std_0927	7 * 3 / 3 + 4 =	11	-	long: ((21)/3)+4
+std_0928	3 0 / 6 * 4 - 8 =	12	-	long: ((5)*4)-8
+std_0929	0 . 5 / 0 . 2 5 * 0 . 2 =	0.4	-	long: 2*0.2
+std_0930	5 + 5 / 5 * 5 =	10	-	long: ((10)/5)*5=10
+std_0931	6 * 4 / 8 + 9 =	12	-	long: ((24)/8)+9
+std_0932	2 7 / 3 * 1 - 7 =	2	-	long: ((9)*1)-7
+std_0933	1 / 1 * 9 + 8 =	17	-	long: ((1)*9)+8
+std_0934	4 + 4 / 4 * 4 =	8	-	long: ((8)/4)*4=8
+std_0935	9 * 2 / 6 - 1 =	2	-	long: ((18)/6)-1
+std_0936	1 5 / 5 * 2 + 7 =	13	-	long: ((3)*2)+7
+std_0937	8 - 4 / 2 * 2 =	4	-	long: ((4)/2)*2=4
+std_0938	3 * 8 / 6 + 5 =	9	-	long: ((24)/6)+5
+std_0939	2 4 / 4 * 1 - 3 =	3	-	long: ((6)*1)-3
+std_0940	0 . 3 / 0 . 1 * 0 . 5 =	1.5	-	long: 3*0.5
+std_0941	6 + 9 / 3 * 2 =	10	-	CORRECTED: [chain] immediate execution gives (6 + 9) / 3 × 2 = 10.
+std_0942	7 * 4 / 7 - 1 =	3	-	long: ((28)/7)-1
+std_0943	2 / 1 * 6 + 4 =	16	-	long: ((2)*6)+4
+std_0944	1 0 + 1 5 / 5 * 2 =	10	-	long: ((25)/5)*2=10
+std_0945	5 * 5 / 5 + 5 =	10	-	long: ((25)/5)+5
+std_0946	2 0 / 5 * 2 - 2 =	6	-	long: ((4)*2)-2
+std_0947	0 . 4 / 0 . 2 * 0 . 4 =	0.8	-	long: 2*0.4
+std_0948	8 + 8 / 4 * 2 =	8	-	CORRECTED: [chain] immediate execution gives (8 + 8) / 4 × 2 = 8.
+std_0949	9 * 9 / 9 - 5 =	4	-	long: ((81)/9)-5
+std_0950	3 / 1 * 3 + 3 =	12	-	long: ((3)*3)+3
+std_0951	1 2 + 6 / 2 * 2 =	18	-	long: ((18)/2)*2
+std_0952	4 * 4 / 4 + 4 =	8	-	long: ((16)/4)+4
+std_0953	1 6 / 2 * 1 - 4 =	4	-	long: ((8)*1)-4
+std_0954	0 . 5 / 1 * 4 =	2	-	long: 0.5*4
+std_0955	7 + 7 / 1 * 1 =	14	-	long: ((14)/1)*1
+std_0956	6 * 2 / 2 - 2 =	4	-	long: ((12)/2)-2
+std_0957	3 / 3 * 3 + 3 =	6	-	long: ((1)*3)+3
+std_0958	9 + 9 / 9 * 9 =	18	-	long: ((18)/9)*9
+std_0959	8 * 1 / 2 + 8 =	12	-	long: ((8)/2)+8
+std_0960	4 / 4 * 4 - 1 =	3	-	long: ((1)*4)-1
+std_0961	2 + 2 / 2 * 2 =	4	-	long: ((4)/2)*2
+std_0962	5 / 5 * 5 + 5 =	10	-	long: ((1)*5)+5
+std_0963	1 * 1 / 1 - 0 =	1	-	long: ((1)/1)-0
+std_0964	0 + 1 / 1 * 1 =	1	-	long: ((1)/1)*1
