@@ -18,17 +18,19 @@ struct CalculatorSpeakerSnap {
 };
 
 struct CalculatorSpeakerAction {
+    bool attempt_read = false; // Caller should read the switch, then re-call with actual.
     bool write = false;
     bool value = false;
     CalculatorSpeakerSnap state {};
 };
 
-// Pure speaker reconcile: ON only when both jacks are known empty; OFF when
-// either is plugged; unknown jacks keep the last desired and write nothing.
-// At most one write per second unless the jack states change.
-CalculatorSpeakerAction calculator_speaker_reconcile(CalculatorSpeakerSnap state, int actual,
-                                                     int headphones, int line_out,
-                                                     std::chrono::steady_clock::time_point now);
+// Pure speaker reconcile. ON only when both jacks are known empty; OFF when
+// either is plugged; unknown jacks keep the last desired and do nothing.
+// Jack changes write desired unconditionally (updates SpeakerHold intent).
+// Periodic readback is at most once per second; pass actual to finish one.
+CalculatorSpeakerAction calculator_speaker_reconcile(
+    CalculatorSpeakerSnap state, int headphones, int line_out,
+    std::chrono::steady_clock::time_point now, std::optional<int> actual = std::nullopt);
 
 enum class CalculatorPage { Main, Shift, History, Error, Settings, Power };
 

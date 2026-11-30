@@ -328,9 +328,9 @@ void CalculatorApp::power_pressed() {
     power_row = 0;
 }
 
-CalculatorSpeakerAction calculator_speaker_reconcile(CalculatorSpeakerSnap state, int actual,
-                                                     int headphones, int line_out,
-                                                     std::chrono::steady_clock::time_point now) {
+CalculatorSpeakerAction calculator_speaker_reconcile(
+    CalculatorSpeakerSnap state, int headphones, int line_out,
+    std::chrono::steady_clock::time_point now, std::optional<int> actual) {
     const bool jacks_changed = headphones != state.headphones || line_out != state.line_out;
     state.headphones = headphones;
     state.line_out = line_out;
@@ -343,22 +343,34 @@ CalculatorSpeakerAction calculator_speaker_reconcile(CalculatorSpeakerSnap state
         state.desired = true;
         known = true;
     }
-    if (!known || actual < 0) return {false, false, state};
+    if (!known) return {false, false, false, state};
 
-    const bool due = jacks_changed || now - state.last_check >= std::chrono::seconds(1);
-    if (!due) return {false, false, state};
+    if (actual.has_value()) {
+        if (*actual < 0) return {false, false, false, state};
+        if (*actual == int(state.desired)) return {false, false, false, state};
+        return {false, true, state.desired, state};
+    }
 
-    state.last_check = now;
-    if (actual == int(state.desired)) return {false, false, state};
-    return {true, state.desired, state};
+    if (jacks_changed) {
+        state.last_check = now; // throttle; write does not need a readback
+        return {false, true, state.desired, state};
+    }
+
+    if (now - state.last_check < std::chrono::seconds(1)) return {false, false, false, state};
+
+    state.last_check = now; // record the attempt even if the later read fails
+    return {true, false, false, state};
 }
 
 void CalculatorApp::reconcile_speaker(Hardware& hardware) {
-    const int actual = hardware.mixer.switch_value(speaker_switch);
-    const auto action = calculator_speaker_reconcile(speaker_, actual,
-                                                     session().plugged(Jack::Headphones),
-                                                     session().plugged(Jack::LineOut),
-                                                     Clock::now());
+    const auto now = Clock::now();
+    const int hp = session().plugged(Jack::Headphones);
+    const int lo = session().plugged(Jack::LineOut);
+    auto action = calculator_speaker_reconcile(speaker_, hp, lo, now, std::nullopt);
+    speaker_ = action.state;
+    if (action.write) hardware.mixer.speaker(action.value);
+    if (!action.attempt_read) return;
+    action = calculator_speaker_reconcile(speaker_, hp, lo, now, hardware.mixer.switch_value(speaker_switch));
     speaker_ = action.state;
     if (action.write) hardware.mixer.speaker(action.value);
 }

@@ -587,61 +587,78 @@ static void speaker_reconcile_policy() {
     const auto t0 = Clock::time_point {} + std::chrono::seconds(10);
     CalculatorSpeakerSnap state;
 
-    // Unknown jacks: keep desired, write nothing (even if the switch reads off).
-    auto a = calculator_speaker_reconcile(state, 0, -1, -1, t0);
-    assert(!a.write && a.state.desired && a.state.headphones == -1 && a.state.line_out == -1);
+    // Unknown jacks: change nothing (no read, no write).
+    auto a = calculator_speaker_reconcile(state, -1, -1, t0);
+    assert(!a.attempt_read && !a.write && a.state.desired);
+    assert(a.state.headphones == -1 && a.state.line_out == -1);
     state = a.state;
 
-    // Both empty, switch off after SampleBoot: turn the speaker on.
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t0);
-    assert(a.write && a.value && a.state.desired && a.state.last_check == t0);
+    // Startup with headphones already plugged: write OFF unconditionally.
+    a = calculator_speaker_reconcile(state, 1, 0, t0);
+    assert(!a.attempt_read && a.write && !a.value && !a.state.desired);
+    assert(a.state.last_check == t0);
     state = a.state;
 
-    // Immediate failure (actual still off) inside the 1 s window: no spin.
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t0 + std::chrono::milliseconds(200));
-    assert(!a.write && a.state.last_check == t0);
+    // Unplug both: write ON unconditionally (queues into SpeakerHold if active).
+    a = calculator_speaker_reconcile(state, 0, 0, t0 + std::chrono::milliseconds(5));
+    assert(!a.attempt_read && a.write && a.value && a.state.desired);
     state = a.state;
 
-    // Later pass: retry the write.
-    const auto t1 = t0 + std::chrono::seconds(1);
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t1);
-    assert(a.write && a.value && a.state.last_check == t1);
+    // Within 1 s: no read attempt.
+    a = calculator_speaker_reconcile(state, 0, 0, t0 + std::chrono::milliseconds(200));
+    assert(!a.attempt_read && !a.write && a.state.last_check == t0 + std::chrono::milliseconds(5));
     state = a.state;
 
-    // Deferred write that failed: actual still off after the hold, fixed next due pass.
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t1 + std::chrono::milliseconds(50));
-    assert(!a.write);
+    // Periodic: request a read at most once per second.
+    const auto t1 = t0 + std::chrono::milliseconds(5) + std::chrono::seconds(1);
+    a = calculator_speaker_reconcile(state, 0, 0, t1);
+    assert(a.attempt_read && !a.write && a.state.last_check == t1);
     state = a.state;
+
+    // Read failed: attempt time already recorded; no write.
+    a = calculator_speaker_reconcile(state, 0, 0, t1, -1);
+    assert(!a.attempt_read && !a.write && a.state.last_check == t1);
+    state = a.state;
+
+    // Next due read: actual still off after a deferred write → fix.
     const auto t2 = t1 + std::chrono::seconds(1);
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t2);
-    assert(a.write && a.value);
+    a = calculator_speaker_reconcile(state, 0, 0, t2);
+    assert(a.attempt_read && a.state.last_check == t2);
+    state = a.state;
+    a = calculator_speaker_reconcile(state, 0, 0, t2, 0);
+    assert(!a.attempt_read && a.write && a.value);
     state = a.state;
 
-    // Already matches: check is due but no write.
+    // Actual already matches: no write.
     const auto t3 = t2 + std::chrono::seconds(1);
-    a = calculator_speaker_reconcile(state, 1, 0, 0, t3);
-    assert(!a.write && a.state.desired && a.state.last_check == t3);
+    a = calculator_speaker_reconcile(state, 0, 0, t3);
+    assert(a.attempt_read);
+    state = a.state;
+    a = calculator_speaker_reconcile(state, 0, 0, t3, 1);
+    assert(!a.write && a.state.desired);
     state = a.state;
 
-    // Plug headphones: speaker off promptly (jack change bypasses the 1 s gate).
-    a = calculator_speaker_reconcile(state, 1, 1, 0, t3 + std::chrono::milliseconds(10));
-    assert(a.write && !a.value && !a.state.desired);
+    // ON queued in the hold, then headphones plugged: write OFF so the hold
+    // resumes off (do not trust physical OFF matching desired OFF).
+    a = calculator_speaker_reconcile(state, 0, 0, t3 + std::chrono::milliseconds(1));
+    // jacks unchanged, inside window
+    assert(!a.attempt_read && !a.write);
+    state = a.state;
+    // Re-queue ON via a fresh empty→empty is not a jack change; force via plug then unplug.
+    a = calculator_speaker_reconcile(state, 1, 0, t3 + std::chrono::milliseconds(2));
+    assert(a.write && !a.value);
+    state = a.state;
+    a = calculator_speaker_reconcile(state, 0, 0, t3 + std::chrono::milliseconds(3));
+    assert(a.write && a.value); // ON queued
+    state = a.state;
+    a = calculator_speaker_reconcile(state, 1, 0, t3 + std::chrono::milliseconds(4));
+    assert(a.write && !a.value && !a.state.desired); // OFF intent before hold expires
     state = a.state;
 
-    // Unplug: speaker on again promptly.
-    a = calculator_speaker_reconcile(state, 0, 0, 0, t3 + std::chrono::milliseconds(20));
-    assert(a.write && a.value && a.state.desired);
-    state = a.state;
-
-    // One jack unknown while the other is empty: change nothing.
+    // One jack unknown: change nothing.
     const auto before_unknown = state.last_check;
-    a = calculator_speaker_reconcile(state, 0, 0, -1, t3 + std::chrono::seconds(5));
-    assert(!a.write && a.state.desired && a.state.last_check == before_unknown);
-    state = a.state;
-
-    // Unavailable readback: do nothing, don't advance the check clock.
-    a = calculator_speaker_reconcile(state, -1, 0, 0, t3 + std::chrono::seconds(10));
-    assert(!a.write && a.state.last_check == state.last_check);
+    a = calculator_speaker_reconcile(state, 0, -1, t3 + std::chrono::seconds(5));
+    assert(!a.attempt_read && !a.write && a.state.last_check == before_unknown);
 }
 
 static void main_volume_scales_the_click() {
