@@ -62,6 +62,7 @@ private:
     std::array<int, 3> settings_knob_bands {-1, -1, -1};
     bool settings_dirty = false;
     std::atomic<unsigned> clicks {0}; // MIDI posts; audio consumes.
+    std::atomic<float> gain {1};      // Main volume (CC 19), audio reads.
     unsigned click_remaining = 0;     // Audio thread only.
     Clock::time_point splash_until = Clock::time_point::min(); // Locked. Max awaits the first frame.
     const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.

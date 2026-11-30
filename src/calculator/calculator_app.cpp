@@ -49,6 +49,7 @@ void CalculatorApp::click() {
 void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
     constexpr unsigned duration = (audio_rate * 12 + 999) / 1000;
     constexpr double phase_step = 2.0 * 3.141592653589793 * 1800.0 / audio_rate;
+    const float level = gain.load(std::memory_order_relaxed);
     if (clicks.exchange(0, std::memory_order_relaxed)) click_remaining = duration;
     for (unsigned frame = 0; frame < audio_frames; ++frame) {
         float sample = 0;
@@ -59,6 +60,7 @@ void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
             sample = (0.6f * noise + 0.4f * float(std::sin(phase_step * age))) * envelope * envelope * 0.15f;
             --click_remaining;
         }
+        sample *= level;
         output[2 * frame] = output[2 * frame + 1] = int32_t(std::clamp(sample, -0.9f, 0.9f) * full_scale);
     }
 }
@@ -175,6 +177,10 @@ bool CalculatorApp::consume_splash_input(bool pressed) {
 
 void CalculatorApp::surface(const SurfaceEvent& event) {
     const auto& input = event.input;
+    if (is_control(input, SurfaceControl::MainVolume)) {
+        gain.store(main_volume_gain(input.value), std::memory_order_relaxed);
+        return;
+    }
     const bool button_pressed = input.kind == SurfaceInput::Kind::Button && input.pressed;
     const bool pad_pressed = event.pad >= 0 && event.pad < 16 && (event.midi.status & 0xf0) == 0x90 && event.midi.value;
     const bool prompting = session().prompting.load();

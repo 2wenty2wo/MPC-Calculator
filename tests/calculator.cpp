@@ -407,6 +407,50 @@ static void pad(CalculatorApp& app, int n) {
     app.surface(event);
 }
 
+static int32_t click_sample(CalculatorApp& app) {
+    pad(app, 0);
+    AudioBlock input {}, output {};
+    app.render(input, output);
+    return output[0];
+}
+
+static void main_volume_scales_the_click() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    const int32_t full = click_sample(app);
+    assert(full != 0);
+
+    control(app, SurfaceControl::MainVolume, 0, 127);
+    assert(click_sample(app) == full);
+
+    control(app, SurfaceControl::MainVolume, 0, 0);
+    assert(click_sample(app) == 0);
+
+    control(app, SurfaceControl::MainVolume, 0, 64);
+    const int32_t mid = click_sample(app);
+    assert(mid != 0 && std::abs(mid) < std::abs(full));
+
+    control(app, SurfaceControl::MainVolume, 0, 127);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Settings);
+    control(app, SurfaceControl::MainVolume, 0, 0);
+    button(app, SurfaceButton::Minus);
+    AudioBlock input {}, output {};
+    app.render(input, output);
+    assert(output[0] == 0);
+
+    CalculatorApp synced;
+    synced.attach(session);
+    SurfaceEvent sync {};
+    sync.input = {SurfaceInput::Kind::Control, uint8_t(SurfaceControl::MainVolume), false, 0};
+    sync.syncing = true;
+    synced.surface(sync);
+    assert(click_sample(synced) == 0);
+}
+
 struct Scratch {
     std::filesystem::path folder;
     Scratch() {
@@ -1070,6 +1114,7 @@ int main(int argc, char** argv) {
         {"button_lights", lights_request_only_supported_buttons},
         {"shift_prompt", shift_release_survives_a_remote_prompt},
         {"click_continuity", click_does_not_repeat_its_waveform_at_block_boundary},
+        {"main_volume_click", main_volume_scales_the_click},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},

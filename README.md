@@ -94,6 +94,7 @@ Calculator also not included. Technically, it's the MPC.</sub></p>
 | Top left / middle / right | Save + / Save − / Recall. With Shift: Settings / Save − / Forget. |
 | Wheel or K2 | Scroll history. Push the wheel to reuse an answer. |
 | K1 | Decimal places (Auto or 0–6) |
+| Main volume | Click volume |
 | Settings: K1 / K2 / K3 | Pad layout / Click sound / Pad brightness |
 | Tap Power | Exit, Turn off or Cancel |
 
