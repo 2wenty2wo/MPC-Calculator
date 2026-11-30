@@ -71,6 +71,8 @@ Yours today for the low, low price of **$0.00**.
 
 > [!WARNING]
 > Alpha software. Tested on real hardware by exactly one person. Sample size: 1.
+>
+> Only tested on Akai firmware **1.3.0.12**. Other firmware versions may work, or may not.
 
 <p align="center"><sub>Operators are not standing by. MPC not included.<br>
 Calculator also not included. Technically, it's the MPC.</sub></p>
