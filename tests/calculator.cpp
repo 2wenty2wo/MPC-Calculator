@@ -562,6 +562,14 @@ static void main_volume_scales_the_click() {
     synced.surface(sync);
     assert(click_sample(synced) == 0);
 
+    CalculatorApp splash_sync({}, true);
+    splash_sync.attach(session);
+    SurfaceEvent splash_vol {};
+    splash_vol.input = {SurfaceInput::Kind::Control, uint8_t(SurfaceControl::MainVolume), false, 0};
+    splash_vol.syncing = true;
+    splash_sync.surface(splash_vol);
+    button(splash_sync, SurfaceButton::TopLeft); // dismiss splash; volume sync must already apply
+    assert(click_sample(splash_sync) == 0);
 }
 
 struct Scratch {

@@ -44,7 +44,7 @@ CalculatorApp::CalculatorApp(std::filesystem::path settings_path, bool startup_s
 }
 
 void CalculatorApp::click() {
-    if (settings.click) clicks.fetch_add(1, std::memory_order_relaxed);
+    if (settings.click) clicks.fetch_add(1, std::memory_order_release);
 }
 
 void CalculatorApp::maybe_drum_egg() {
@@ -53,16 +53,15 @@ void CalculatorApp::maybe_drum_egg() {
     const unsigned which = std::strcmp(result, "808") == 0 ? 1
                          : std::strcmp(result, "909") == 0 ? 2
                          : std::strcmp(result, "303") == 0 ? 3 : 0;
-    if (which) egg.store(which, std::memory_order_relaxed);
+    if (which) egg.store(which, std::memory_order_release);
 }
 
 void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
     constexpr unsigned duration = (audio_rate * 12 + 999) / 1000;
     constexpr double phase_step = 2.0 * 3.141592653589793 * 1800.0 / audio_rate;
     constexpr float tau = 6.283185307179586f;
-    const float level = gain.load(std::memory_order_relaxed);
-    if (clicks.exchange(0, std::memory_order_relaxed)) click_remaining = duration;
-    if (const unsigned req = egg.exchange(0, std::memory_order_relaxed)) {
+    if (clicks.exchange(0, std::memory_order_acquire)) click_remaining = duration;
+    if (const unsigned req = egg.exchange(0, std::memory_order_acquire)) {
         egg_kind = req;
         egg_duration = egg_kind == 1 ? (audio_rate * 400 + 999) / 1000
                      : egg_kind == 2 ? (audio_rate * 80 + 999) / 1000
@@ -70,6 +69,7 @@ void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
         egg_remaining = egg_duration;
         egg_phase = egg_filt = egg_filt2 = 0;
     }
+    const float level = gain.load(std::memory_order_relaxed);
     for (unsigned frame = 0; frame < audio_frames; ++frame) {
         float sample = 0;
         if (click_remaining) {
@@ -229,7 +229,7 @@ bool CalculatorApp::consume_splash_input(bool pressed) {
 void CalculatorApp::surface(const SurfaceEvent& event) {
     const auto& input = event.input;
     if (is_control(input, SurfaceControl::MainVolume)) {
-        gain.store(main_volume_gain(input.value), std::memory_order_relaxed);
+        gain.store(main_volume_gain(input.value), std::memory_order_release);
         return;
     }
     const bool button_pressed = input.kind == SurfaceInput::Kind::Button && input.pressed;
