@@ -72,10 +72,15 @@ void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layo
             const int top = y + row * row_h;
             box(g, x, top, 70, box_h, fill, outline);
             if (modified) {
-                label(g, face, calculator_key_label(shown), x + 2, top, 66, box_h, font, ink,
-                      juce::Justification::centred, 9);
-                label(g, face, calculator_key_label(key), x + 3, top + 1, 20, 10, 9, grey,
-                      juce::Justification::centredLeft);
+                // Yellow chip + black base glyph (same contrast as operator pads),
+                // shifted name in white on the right — readable at 320×240.
+                const int chip_w = 22;
+                g.setColour(yellow);
+                g.fillRect(x + 2, top + 2, chip_w, box_h - 4);
+                label(g, face, calculator_key_label(key), x + 2, top, chip_w, box_h, 13, black,
+                      juce::Justification::centred);
+                label(g, face, calculator_key_label(shown), x + 26, top, 42, box_h, 12, white,
+                      juce::Justification::centredLeft, 8);
             } else {
                 label(g, face, calculator_key_label(shown), x + 2, top, 66, box_h, font, ink,
                       juce::Justification::centred, 9);
