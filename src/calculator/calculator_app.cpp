@@ -291,9 +291,9 @@ void CalculatorApp::surface(const SurfaceEvent& event) {
     if (!prompting && consume_splash_input(button_pressed || pad_pressed)) return;
     if (is_button(input, SurfaceButton::Shift)) {
         shift_held.store(input.pressed, std::memory_order_relaxed);
-        if (input.pressed && !prompting) {
+        if (!prompting) {
             dismiss_popup();
-            if (menu == CalculatorPage::Main) {
+            if (input.pressed && menu == CalculatorPage::Main) {
                 if (calc.viewing_tape()) calc.close_tape();
                 else if (calc.error()) calc.press(K::Backspace);
             }

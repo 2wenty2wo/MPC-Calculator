@@ -568,6 +568,12 @@ static void sampler_button_popups() {
     assert(app.view().result == "1");
 
     button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::Loop);
+    assert(app.view().popup_title == "Loop");
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().popup_title.empty());
+
+    button(app, SurfaceButton::Shift);
     button(app, SurfaceButton::TopLeft);
     button(app, SurfaceButton::Shift, false);
     assert(app.view().page == CalculatorPage::Settings);
