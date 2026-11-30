@@ -32,6 +32,6 @@ inline constexpr Calculator::Key shifted_calculator_key(Calculator::Key key) {
 inline const char* calculator_key_label(Calculator::Key key) {
     using K = Calculator::Key;
     constexpr const char* labels[] = {"0","1","2","3","4","5","6","7","8","9",
-        ".","=","+","−","×","÷","% Percent","± Sign","√ Root","00"};
+        ".","=","+","−","×","÷","%","±","√","00"};
     return key <= K::DoubleZero ? labels[unsigned(key)] : "";
 }

@@ -25,7 +25,9 @@ using K = Calculator::Key;
 const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, blue {0xff36b2ff},
     crimson {0xffe2134b}, charcoal {0xff2e2e33}, interior {0xff1b1b1e}, amber {0xff8d6700},
     track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880},
-    error_fill {0xff3a0513}, orange {0xffff8000};
+    error_fill {0xff3a0513}, orange {0xffff8000},
+    // Shift LED rgb(0.3, 0.85, 1.0) → pad half fill / "Shift held" title.
+    shift_cyan {0xff4dd9ff};
 
 void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,
            int x, int y, int w, int h, float size, juce::Colour colour,
@@ -58,31 +60,38 @@ void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, con
 
 void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
               int row_h = 22, int box_h = 19, float font = 16) {
+    constexpr int pad_w = 70;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const auto key = calculator_pad_key(layout, unsigned((3 - row) * 4 + column));
             const auto shown = shift ? shifted_calculator_key(key) : key;
             const bool modified = shown != key;
             const bool accent = key >= K::Equals;
-            const auto fill = modified ? juce::Colour(0xff092a42)
-                            : key == K::Equals ? orange : accent ? yellow : interior;
-            const auto ink = modified ? blue : accent ? black : shift ? grey : white;
-            const auto outline = modified ? blue : accent ? fill : track;
+            const auto normal_fill = key == K::Equals ? orange : accent ? yellow : interior;
+            const auto normal_ink = accent ? black : white;
+            const auto normal_outline = accent ? normal_fill : track;
             const int x = 14 + column * 74;
             const int top = y + row * row_h;
-            box(g, x, top, 70, box_h, fill, outline);
             if (modified) {
-                // Yellow chip + black base glyph (same contrast as operator pads),
-                // shifted name in white on the right — readable at 320×240.
-                const int chip_w = 22;
-                g.setColour(yellow);
-                g.fillRect(x + 2, top + 2, chip_w, box_h - 4);
-                label(g, face, calculator_key_label(key), x + 2, top, chip_w, box_h, 13, black,
+                // 50/50 split: left = unshifted look, right = shift LED cyan, 1 px divider.
+                const int half = pad_w / 2;
+                g.setColour(normal_fill);
+                g.fillRect(x, top, half, box_h);
+                g.setColour(shift_cyan);
+                g.fillRect(x + half, top, pad_w - half, box_h);
+                g.setColour(black);
+                g.fillRect(x + half - 1, top, 1, box_h);
+                g.setColour(normal_outline);
+                g.drawRect(x, top, pad_w, box_h);
+                // Glyphs stay inside their half (leave the divider pixel clear).
+                label(g, face, calculator_key_label(key), x + 1, top, half - 2, box_h, 16, normal_ink,
                       juce::Justification::centred);
-                label(g, face, calculator_key_label(shown), x + 26, top, 42, box_h, 12, white,
-                      juce::Justification::centredLeft, 8);
+                label(g, face, calculator_key_label(shown), x + half + 1, top, pad_w - half - 2, box_h, 16,
+                      black, juce::Justification::centred);
             } else {
-                label(g, face, calculator_key_label(shown), x + 2, top, 66, box_h, font, ink,
+                const auto ink = accent ? black : shift ? grey : white;
+                box(g, x, top, pad_w, box_h, normal_fill, normal_outline);
+                label(g, face, calculator_key_label(shown), x + 2, top, pad_w - 4, box_h, font, ink,
                       juce::Justification::centred, 9);
             }
         }
@@ -253,7 +262,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
              !shift && !error && !view.saved.empty());
     const auto title = shift ? "Shift held" : view.page == Page::History ? history_label(view) : "Calculator";
-    label(g, face, title, 13, 50, 174, 20, 16, yellow);
+    label(g, face, title, 13, 50, 174, 20, 16, shift ? shift_cyan : yellow);
     if (!view.saved.empty())
         label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
               juce::Justification::centredRight, 9);

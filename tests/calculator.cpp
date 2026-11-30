@@ -430,10 +430,9 @@ static void both_pad_layouts_and_shift_labels() {
             const auto key = calculator_pad_key(layout, i);
             const auto shifted = shifted_calculator_key(key);
             if (shifted == key) continue;
-            const char* want = key == Key::D0 ? "00" : key == Key::Sub ? "± Sign"
-                             : key == Key::Mul ? "√ Root" : "% Percent";
+            const char* want = key == Key::D0 ? "00" : key == Key::Sub ? "±"
+                             : key == Key::Mul ? "√" : "%";
             assert(std::strcmp(calculator_key_label(shifted), want) == 0);
-            // Dual-label shift view keeps the normal glyph available for the corner.
             assert(std::strcmp(calculator_key_label(key),
                                key == Key::D0 ? "0" : key == Key::Sub ? "−"
                              : key == Key::Mul ? "×" : "÷") == 0);
