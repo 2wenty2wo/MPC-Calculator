@@ -176,7 +176,8 @@ struct Calculator::Impl {
         }
         if (engine->display.is_error) {
             manager.SendCommand(Command::CommandCLEAR);
-            if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero) return;
+            if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero &&
+                edit.key != Key::MemRecall) return;
         }
         if (edit.memory_before) manager.SetMemoryValues(*edit.memory_before);
         switch (edit.key) {
@@ -186,7 +187,9 @@ struct Calculator::Impl {
             break;
         case Key::MemPlus: manager.MemorizedNumberAdd(0); break;
         case Key::MemMinus: manager.MemorizedNumberSubtract(0); break;
-        case Key::MemRecall: manager.MemorizedNumberLoad(0); break;
+        case Key::MemRecall:
+            if (!manager.MemoryValues().empty()) manager.MemorizedNumberLoad(0);
+            break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
         default: manager.SendCommand(to_command(edit.key)); break;
         }
@@ -306,13 +309,14 @@ void Calculator::press(Key key) {
     if (key == K::AllClear) {
         state.clear();
     } else {
+        const bool recovering = state.engine->display.is_error;
         Impl::Edit edit {key, std::nullopt, std::nullopt};
         if (recall_tape) {
             edit.tape_recall = state.tape[size_t(tape_index_)].value;
-        } else if (!state.engine->display.is_error &&
-                   (key == K::MemPlus || key == K::MemMinus || key == K::MemRecall || key == K::MemClear)) {
+        } else if (key == K::MemRecall ||
+                   (!recovering && (key == K::MemPlus || key == K::MemMinus || key == K::MemClear))) {
             const auto& memory = state.engine->manager.MemoryValues();
-            if (memory.empty() && (key == K::MemRecall || key == K::MemClear)) {
+            if (!recovering && memory.empty() && (key == K::MemRecall || key == K::MemClear)) {
                 refresh_from_engine();
                 return;
             }

@@ -176,7 +176,7 @@ std_0180	1 0 ms+ 2 0 ms- mr	-10	-	mem: 10 then -20
 std_0181	7 ms+ ac 2 + mr =	9	-	mem: use MR in expression
 std_0182	4 ms+ mr mr	4	-	mem: MR twice
 std_0184	9 / 0 = ms+	0	-	err-app: ms+ after error clears (app rule); mem unchanged empty
-std_0186	5 ms+ 9 / 0 = mr	0	-	CORRECTED: [mpc] Recall on an error clears it. The next Recall loads the saved 5.
+std_0186	5 ms+ 9 / 0 = mr	5	-	CORRECTED: lead decision — Recall after error loads memory
 std_0187	5 ms+ mc ms+ ac mr	5	-	mem: MC then M+ again
 std_0188	0 ms+ ac mr	0	-	mem: store zero
 std_0189	2 . 5 ms+ 2 . 5 ms+ mr	5	-	mem: fractional accumulate
@@ -245,7 +245,7 @@ std_0259	6 + 6 + 6 = = =	30	-	long: 18 then +6 +6 -> 30
 std_0260	4 * = * =	256	-	long: 4*=16; *= -> 256
 std_0261	9 - 1 - 1 - 1 - 1 - 1 =	4	-	long: subtract five ones
 std_0262	1 + 1 = undo undo undo undo	0	-	CORRECTED: [mpc] four Undo presses reverse all four actions and return to the initial zero.
-std_0263	8 / 2 = ms+ 3 / 0 = mr	0	-	CORRECTED: [mpc] Recall on an error clears it. The next Recall loads the saved 4.
+std_0263	8 / 2 = ms+ 3 / 0 = mr	4	-	CORRECTED: lead decision — Recall after error loads memory
 std_0264	2 0 0 - 5 0 % = + 1 0 =	110	-	long: 200-50%=100 +10
 std_0265	1 . + 2 . =	3	-	long: trailing dots as integers 1 and 2
 std_0266	00 + 00 =	0	-	long: zeros

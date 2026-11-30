@@ -437,8 +437,32 @@ static void error_keys_start_fresh_and_preserve_memory() {
     tap(c, {Key::Div, Key::D0, Key::Equals, Key::Add});
     num(c, "0", "operator just clears an error");
     assert(std::string(c.expression()).empty() && std::string(c.saved_number()) == "5");
+    tap(c, {Key::D1, Key::Div, Key::D0, Key::Equals, Key::Dot});
+    num(c, "0.", "decimal point starts fresh after an error");
+    tap(c, {Key::D1, Key::Div, Key::D0, Key::Equals, Key::DoubleZero});
+    num(c, "0", "double zero starts fresh after an error");
     tap(c, {Key::D1, Key::Sign, Key::Sqrt, Key::Undo});
     num(c, "-1", "undo backs out the failing operation");
+
+    tap(c, {Key::AllClear, Key::D1, Key::Div, Key::D0, Key::Equals, Key::MemRecall});
+    num(c, "5", "one Recall loads memory after an error");
+    c.press(Key::Undo);
+    assert(c.error() && std::string(c.saved_number()) == "5");
+    c.press(Key::Redo);
+    num(c, "5", "redo restores the recalled value");
+
+    Calculator replay;
+    tap(replay, {Key::D5, Key::MemPlus, Key::Undo, Key::Div, Key::D0, Key::Equals, Key::MemRecall});
+    num(replay, "5", "Recall uses memory preserved by undo");
+    tap(replay, {Key::Undo, Key::Redo});
+    num(replay, "5", "redo retains the recalled value after an undone memory edit");
+
+    tap(c, {Key::MemClear, Key::AllClear, Key::D1, Key::Div, Key::D0, Key::Equals, Key::MemRecall});
+    num(c, "0", "empty Recall clears an error");
+    assert(!c.has_memory());
+    tap(c, {Key::D7, Key::MemPlus, Key::Undo, Key::Undo});
+    num(c, "0", "replay of previously empty Recall leaves zero");
+    assert(std::string(c.saved_number()) == "7");
 }
 
 static void malformed_settings_use_defaults() {
@@ -572,7 +596,10 @@ static void exhaustive_buttons_and_wheel() {
             actions.fill(page == P::History ? Action::Close : Action::Clear);
             set(B::WheelPush, page == P::History ? Action::Recall : Action::Clear);
             set(B::NoteRepeat, page == P::History ? Action::Recall : Action::Clear);
-            if (page == P::Error) set(B::Minus, Action::Undo);
+            if (page == P::Error) {
+                set(B::Minus, Action::Undo);
+                if (!shift) set(B::TopRight, Action::Recall);
+            }
         } else if (page == P::Settings) {
             set(B::TopLeft, Action::Close);
             set(B::Minus, Action::CycleLayoutBack);
@@ -604,6 +631,8 @@ static void exhaustive_buttons_and_wheel() {
                 CalculatorApp app;
                 app.attach(session);
                 if (page == P::Error) {
+                    pad(app, 5); button(app, B::TopLeft); // Save 6.
+                    button(app, B::Shift); button(app, B::Erase); button(app, B::Shift, false);
                     pad(app, 8); // 9
                     button(app, B::Shift);
                     pad(app, 13); // negate

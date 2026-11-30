@@ -38,9 +38,9 @@ C++/Python calculator tests.
 
 ## App rules that differ from stock Windows
 
-1. **After an error**, any further key starts fresh: a digit begins a new
-   number. Other keys clear the error. Undo can restore the state before the
-   failing operation, and memory keys take effect when pressed again.
+1. **After an error**, digits, `00`, and the decimal point start a new entry.
+   Recall loads the saved value on the same press. Other keys clear the error,
+   and Undo can restore the state before the failing operation.
 2. **`undo`** steps back one key press within the current calculation and
    preserves memory. AC starts a new undo window.
 3. **`redo`** re-applies a previously undone key within that window.
@@ -51,10 +51,11 @@ Memory tokens map to our soft keys: `ms+` / `ms-` / `mr` / `mc`
 ## Review against the pinned source
 
 The original suite passed 875 of 922 cases. The pinned Microsoft engine
-confirmed 38 corrected expectations. Another nine expected results
-contradicted MPC's documented Undo or error recovery. All six previously
-uncertain cases are resolved in the TSV, including three that already matched.
-Each changed row records how to derive its result.
+confirmed 38 corrected expectations. The remaining nine cases cover MPC
+behavior. Seven expectations were corrected for MPC Undo, and MPC was changed
+to load memory in the two cases that press Recall after an error. All six
+previously uncertain cases are resolved in the TSV, including three that
+already matched. Each changed row records how to derive its result.
 
 - **[chain] and [entry]** use immediate execution and digit editing.
   [Standard mode setup][mode] · [Binary operators][commands] · [Delete][delete]
