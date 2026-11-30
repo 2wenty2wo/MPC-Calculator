@@ -4,6 +4,7 @@
 #include "drivers/power_button.h"
 #include "surface/led_colours.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -33,6 +34,43 @@ std::optional<K> button_key(SurfaceButton button, bool shifted) {
     case SurfaceButton::TopMiddle: return K::MemMinus;
     case SurfaceButton::TopRight: return shifted ? K::MemClear : K::MemRecall;
     default: return std::nullopt;
+    }
+}
+
+bool sampler_popup_copy(SurfaceButton button, const char* result, std::string& title, std::string& body) {
+    switch (button) {
+    case SurfaceButton::Chop:
+        title = "Chop"; body = "To chop a number, press ÷."; return true;
+    case SurfaceButton::Mute:
+        title = "Mute"; body = "Muting maths is not supported."; return true;
+    case SurfaceButton::Loop:
+        title = "Loop"; body = "Loop off. Arithmetic must terminate."; return true;
+    case SurfaceButton::SixteenLevels:
+        title = "16 Levels"; body = "Only one level: correct."; return true;
+    case SurfaceButton::Play:
+        title = "Play"; body = "Nothing to play. Press = instead."; return true;
+    case SurfaceButton::Stop:
+        title = "Stop"; body = "Already stopped."; return true;
+    case SurfaceButton::SampleRecord:
+        title = "Sample Record"; body = "Recording off. Your sums stay private."; return true;
+    case SurfaceButton::SeqRecord:
+        title = "Seq Record"; body = "Sequence recorded. See History."; return true;
+    case SurfaceButton::Seq:
+        title = "SEQ"; body = "Sequence of operations: left to right."; return true;
+    case SurfaceButton::Sample:
+        title = "Sample"; body = "Sample size: 1."; return true;
+    case SurfaceButton::SampleSelect:
+        title = "Sample Select"; body = "Selected: the answer."; return true;
+    case SurfaceButton::PadBank:
+        title = "Pad Bank"; body = std::string("Pad Bank balance: ") + result; return true;
+    case SurfaceButton::PadFx:
+        title = "Pad FX"; body = "No effects. Results are dry."; return true;
+    case SurfaceButton::KnobFx:
+        title = "Knob FX"; body = "Knob FX: K1 sets decimals."; return true;
+    case SurfaceButton::TapTempo:
+        title = "Tap Tempo"; body = "Tempo has no effect on arithmetic."; return true;
+    default:
+        return false;
     }
 }
 } // namespace
@@ -226,6 +264,22 @@ bool CalculatorApp::consume_splash_input(bool pressed) {
     return true;
 }
 
+void CalculatorApp::dismiss_popup() {
+    popup_until = Clock::time_point::min();
+    popup_title.clear();
+    popup_body.clear();
+}
+
+bool CalculatorApp::show_sampler_popup(SurfaceButton button) {
+    if (menu != CalculatorPage::Main || calc.viewing_tape() || calc.error()) return false;
+    std::string title, body;
+    if (!sampler_popup_copy(button, calc.result(), title, body)) return false;
+    popup_title = std::move(title);
+    popup_body = std::move(body);
+    popup_until = Clock::now() + std::chrono::milliseconds(2000);
+    return true;
+}
+
 void CalculatorApp::surface(const SurfaceEvent& event) {
     const auto& input = event.input;
     if (is_control(input, SurfaceControl::MainVolume)) {
@@ -240,6 +294,7 @@ void CalculatorApp::surface(const SurfaceEvent& event) {
     if (is_button(input, SurfaceButton::Shift)) {
         shift_held.store(input.pressed, std::memory_order_relaxed);
         if (input.pressed && !prompting) {
+            dismiss_popup();
             if (menu == CalculatorPage::Main) {
                 if (calc.viewing_tape()) calc.close_tape();
                 else if (calc.error()) calc.press(K::Backspace);
@@ -248,17 +303,23 @@ void CalculatorApp::surface(const SurfaceEvent& event) {
         return;
     }
     if (prompting || finished()) return;
-    if (button_pressed)
+    if (button_pressed) {
+        if (show_sampler_popup(SurfaceButton(input.index))) return;
+        dismiss_popup();
         handle_button(SurfaceButton(input.index));
-    else if (input.kind == SurfaceInput::Kind::Control)
+    } else if (input.kind == SurfaceInput::Kind::Control) {
+        dismiss_popup();
         handle_control(input);
-    else if (pad_pressed)
+    } else if (pad_pressed) {
+        dismiss_popup();
         handle_pad(unsigned(event.pad));
+    }
 }
 
 void CalculatorApp::power_pressed() {
     std::lock_guard<std::mutex> hold(calc_lock);
     if (finished() || consume_splash_input(true)) return;
+    dismiss_popup();
     if (menu == CalculatorPage::Power) {
         choose_power(2);
         return;
@@ -336,6 +397,10 @@ CalculatorView CalculatorApp::view() {
             const int index = row + view.history_first;
             view.history[row] = {calc.tape_expression_at(index), calc.tape_at(index)};
         }
+    }
+    if (Clock::now() < popup_until) {
+        view.popup_title = popup_title;
+        view.popup_body = popup_body;
     }
     return view;
 }

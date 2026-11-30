@@ -526,6 +526,54 @@ static void drum_machine_easter_eggs() {
     assert(audible_frames(muted) == 0);
 }
 
+static void sampler_button_popups() {
+    Session session;
+    const std::pair<SurfaceButton, const char*> messages[] = {
+        {SurfaceButton::Chop, "To chop a number, press ÷."},
+        {SurfaceButton::Mute, "Muting maths is not supported."},
+        {SurfaceButton::Loop, "Loop off. Arithmetic must terminate."},
+        {SurfaceButton::SixteenLevels, "Only one level: correct."},
+        {SurfaceButton::Play, "Nothing to play. Press = instead."},
+        {SurfaceButton::Stop, "Already stopped."},
+        {SurfaceButton::SampleRecord, "Recording off. Your sums stay private."},
+        {SurfaceButton::SeqRecord, "Sequence recorded. See History."},
+        {SurfaceButton::Seq, "Sequence of operations: left to right."},
+        {SurfaceButton::Sample, "Sample size: 1."},
+        {SurfaceButton::SampleSelect, "Selected: the answer."},
+        {SurfaceButton::PadBank, "Pad Bank balance: 0"},
+        {SurfaceButton::PadFx, "No effects. Results are dry."},
+        {SurfaceButton::KnobFx, "Knob FX: K1 sets decimals."},
+        {SurfaceButton::TapTempo, "Tempo has no effect on arithmetic."},
+    };
+    CalculatorApp app;
+    app.attach(session);
+    for (auto [key, body] : messages) {
+        button(app, key);
+        auto view = app.view();
+        assert(!view.popup_title.empty());
+        assert(view.popup_body == body);
+    }
+
+    button(app, SurfaceButton::Loop);
+    assert(app.view().popup_title == "Loop");
+    std::this_thread::sleep_for(std::chrono::milliseconds(2100));
+    assert(app.view().popup_title.empty());
+
+    button(app, SurfaceButton::Mute);
+    assert(app.view().popup_title == "Mute");
+    pad(app, 0); // digit 1
+    assert(app.view().popup_title.empty());
+    assert(app.view().result == "1");
+
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Settings);
+    button(app, SurfaceButton::Loop);
+    assert(app.view().popup_title.empty());
+    assert(app.view().page == CalculatorPage::Settings);
+}
+
 static void main_volume_scales_the_click() {
     Session session;
     CalculatorApp app;
@@ -1237,6 +1285,7 @@ int main(int argc, char** argv) {
         {"click_continuity", click_does_not_repeat_its_waveform_at_block_boundary},
         {"main_volume_click", main_volume_scales_the_click},
         {"drum_machine_eggs", drum_machine_easter_eggs},
+        {"sampler_popups", sampler_button_popups},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},

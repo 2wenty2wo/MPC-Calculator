@@ -25,9 +25,9 @@ using K = Calculator::Key;
 const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, blue {0xff36b2ff},
     crimson {0xffe2134b}, charcoal {0xff2e2e33}, interior {0xff1b1b1e}, amber {0xff8d6700},
     track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880},
-    error_fill {0xff3a0513}, orange {0xffff8000},
+    error_fill {0xff3a0513}, orange {0xffff8000}, mpc_orange {0xffff8a00},
     // Shift LED rgb(0.3, 0.85, 1.0) → pad half fill / "Shift held" title.
-    shift_cyan {0xff4dd9ff};
+    shift_cyan {0xff4dd9ff}, popup_outline {0xffc8c8c8};
 
 void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,
            int x, int y, int w, int h, float size, juce::Colour colour,
@@ -279,4 +279,40 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
         }
     }
     footer(g, face, view);
+
+    if (!view.popup_title.empty()) {
+        g.setColour(juce::Colour(0x80000000));
+        g.fillRect(0, 0, screen_width, screen_height);
+        constexpr int box_w = 268, pad = 14, title_h = 18, line_h = 18;
+        auto font = juce::Font(juce::FontOptions(face).withHeight(14));
+        const auto body = juce::String::fromUTF8(view.popup_body.c_str());
+        juce::String line1 = body, line2;
+        if (juce::GlyphArrangement::getStringWidth(font, body) > box_w - 2 * pad) {
+            const int split = int(view.popup_body.size() / 2);
+            int at = split;
+            while (at > 0 && view.popup_body[size_t(at)] != ' ') --at;
+            if (at <= 0) {
+                at = split;
+                while (at < int(view.popup_body.size()) && view.popup_body[size_t(at)] != ' ') ++at;
+            }
+            if (at > 0 && at < int(view.popup_body.size())) {
+                line1 = juce::String::fromUTF8(view.popup_body.substr(0, size_t(at)).c_str());
+                line2 = juce::String::fromUTF8(view.popup_body.substr(size_t(at) + 1).c_str());
+            }
+        }
+        const int body_h = line2.isEmpty() ? line_h : line_h * 2 + 2;
+        const int box_h = pad + title_h + 6 + body_h + pad;
+        const int box_x = (screen_width - box_w) / 2, box_y = (screen_height - box_h) / 2;
+        g.setColour(black);
+        g.fillRect(box_x, box_y, box_w, box_h);
+        g.setColour(popup_outline);
+        g.drawRect(box_x, box_y, box_w, box_h, 1);
+        label(g, face, view.popup_title, box_x + pad, box_y + pad, box_w - 2 * pad, title_h, 14, white,
+              juce::Justification::centred);
+        label(g, face, line1.toStdString(), box_x + pad, box_y + pad + title_h + 6, box_w - 2 * pad, line_h, 14,
+              mpc_orange, juce::Justification::centred, 9);
+        if (line2.isNotEmpty())
+            label(g, face, line2.toStdString(), box_x + pad, box_y + pad + title_h + 6 + line_h + 2,
+                  box_w - 2 * pad, line_h, 14, mpc_orange, juce::Justification::centred, 9);
+    }
 }

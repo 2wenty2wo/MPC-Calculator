@@ -31,6 +31,11 @@ int write_calculator_preview(const std::string& png_path) {
     };
 
     capture(destination, view, face);
+    view.popup_title = "Loop";
+    view.popup_body = "Loop off. Arithmetic must terminate.";
+    capture(variant("-popup"), view, face);
+    view.popup_title.clear();
+    view.popup_body.clear();
     view.page = CalculatorPage::Shift;
     capture(variant("-shift"), view, face);
     view.page = CalculatorPage::History;

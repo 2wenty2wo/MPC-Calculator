@@ -21,6 +21,7 @@ struct CalculatorView {
     int history_first = 0, history_index = -1, history_count = 0;
     int decimals = -1;
     int settings_row = 0, power_row = 0;
+    std::string popup_title, popup_body;
 };
 
 class CalculatorApp : public App {
@@ -48,6 +49,8 @@ private:
     bool consume_splash_input(bool pressed);
     void click();
     void maybe_drum_egg();
+    void dismiss_popup();
+    bool show_sampler_popup(SurfaceButton button);
 
     Calculator calc;
     std::mutex calc_lock;
@@ -68,6 +71,8 @@ private:
     unsigned click_remaining = 0;     // Audio thread only.
     unsigned egg_kind = 0, egg_remaining = 0, egg_duration = 0;
     float egg_phase = 0, egg_filt = 0, egg_filt2 = 0;
+    Clock::time_point popup_until = Clock::time_point::min(); // Locked.
+    std::string popup_title, popup_body;
     Clock::time_point splash_until = Clock::time_point::min(); // Locked. Max awaits the first frame.
     const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.
     juce::Typeface::Ptr font;
