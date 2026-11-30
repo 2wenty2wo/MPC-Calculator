@@ -582,16 +582,66 @@ static void sampler_button_popups() {
     assert(app.view().page == CalculatorPage::Settings);
 }
 
-static void speaker_follows_jack_policy() {
-    assert(calculator_speaker_wanted(-1, -1));
-    assert(calculator_speaker_wanted(0, 0));
-    assert(calculator_speaker_wanted(0, -1));
-    assert(calculator_speaker_wanted(-1, 0));
-    assert(!calculator_speaker_wanted(1, 0));
-    assert(!calculator_speaker_wanted(0, 1));
-    assert(!calculator_speaker_wanted(1, -1));
-    assert(!calculator_speaker_wanted(-1, 1));
-    assert(!calculator_speaker_wanted(1, 1));
+static void speaker_reconcile_policy() {
+    using Clock = std::chrono::steady_clock;
+    const auto t0 = Clock::time_point {} + std::chrono::seconds(10);
+    CalculatorSpeakerSnap state;
+
+    // Unknown jacks: keep desired, write nothing (even if the switch reads off).
+    auto a = calculator_speaker_reconcile(state, 0, -1, -1, t0);
+    assert(!a.write && a.state.desired && a.state.headphones == -1 && a.state.line_out == -1);
+    state = a.state;
+
+    // Both empty, switch off after SampleBoot: turn the speaker on.
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t0);
+    assert(a.write && a.value && a.state.desired && a.state.last_check == t0);
+    state = a.state;
+
+    // Immediate failure (actual still off) inside the 1 s window: no spin.
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t0 + std::chrono::milliseconds(200));
+    assert(!a.write && a.state.last_check == t0);
+    state = a.state;
+
+    // Later pass: retry the write.
+    const auto t1 = t0 + std::chrono::seconds(1);
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t1);
+    assert(a.write && a.value && a.state.last_check == t1);
+    state = a.state;
+
+    // Deferred write that failed: actual still off after the hold, fixed next due pass.
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t1 + std::chrono::milliseconds(50));
+    assert(!a.write);
+    state = a.state;
+    const auto t2 = t1 + std::chrono::seconds(1);
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t2);
+    assert(a.write && a.value);
+    state = a.state;
+
+    // Already matches: check is due but no write.
+    const auto t3 = t2 + std::chrono::seconds(1);
+    a = calculator_speaker_reconcile(state, 1, 0, 0, t3);
+    assert(!a.write && a.state.desired && a.state.last_check == t3);
+    state = a.state;
+
+    // Plug headphones: speaker off promptly (jack change bypasses the 1 s gate).
+    a = calculator_speaker_reconcile(state, 1, 1, 0, t3 + std::chrono::milliseconds(10));
+    assert(a.write && !a.value && !a.state.desired);
+    state = a.state;
+
+    // Unplug: speaker on again promptly.
+    a = calculator_speaker_reconcile(state, 0, 0, 0, t3 + std::chrono::milliseconds(20));
+    assert(a.write && a.value && a.state.desired);
+    state = a.state;
+
+    // One jack unknown while the other is empty: change nothing.
+    const auto before_unknown = state.last_check;
+    a = calculator_speaker_reconcile(state, 0, 0, -1, t3 + std::chrono::seconds(5));
+    assert(!a.write && a.state.desired && a.state.last_check == before_unknown);
+    state = a.state;
+
+    // Unavailable readback: do nothing, don't advance the check clock.
+    a = calculator_speaker_reconcile(state, -1, 0, 0, t3 + std::chrono::seconds(10));
+    assert(!a.write && a.state.last_check == state.last_check);
 }
 
 static void main_volume_scales_the_click() {
@@ -1306,7 +1356,7 @@ int main(int argc, char** argv) {
         {"main_volume_click", main_volume_scales_the_click},
         {"drum_machine_eggs", drum_machine_easter_eggs},
         {"sampler_popups", sampler_button_popups},
-        {"speaker_jack_policy", speaker_follows_jack_policy},
+        {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},

@@ -328,22 +328,39 @@ void CalculatorApp::power_pressed() {
     power_row = 0;
 }
 
-bool calculator_speaker_wanted(int headphones, int line_out) {
-    return headphones != 1 && line_out != 1;
+CalculatorSpeakerAction calculator_speaker_reconcile(CalculatorSpeakerSnap state, int actual,
+                                                     int headphones, int line_out,
+                                                     std::chrono::steady_clock::time_point now) {
+    const bool jacks_changed = headphones != state.headphones || line_out != state.line_out;
+    state.headphones = headphones;
+    state.line_out = line_out;
+
+    bool known = false;
+    if (headphones == 1 || line_out == 1) {
+        state.desired = false;
+        known = true;
+    } else if (headphones == 0 && line_out == 0) {
+        state.desired = true;
+        known = true;
+    }
+    if (!known || actual < 0) return {false, false, state};
+
+    const bool due = jacks_changed || now - state.last_check >= std::chrono::seconds(1);
+    if (!due) return {false, false, state};
+
+    state.last_check = now;
+    if (actual == int(state.desired)) return {false, false, state};
+    return {true, state.desired, state};
 }
 
-void CalculatorApp::apply_speaker(Hardware& hardware) {
-    const int hp = session().plugged(Jack::Headphones);
-    const int lo = session().plugged(Jack::LineOut);
-    if (!speaker_applied || hp != speaker_hp || lo != speaker_lo) {
-        speaker_hp = hp;
-        speaker_lo = lo;
-        speaker_applied = false;
-        speaker_deadline = Clock::now() + std::chrono::seconds(2);
-    }
-    if (speaker_applied) return;
-    if (hardware.mixer.speaker(calculator_speaker_wanted(hp, lo)) || Clock::now() >= speaker_deadline)
-        speaker_applied = true;
+void CalculatorApp::reconcile_speaker(Hardware& hardware) {
+    const int actual = hardware.mixer.switch_value(speaker_switch);
+    const auto action = calculator_speaker_reconcile(speaker_, actual,
+                                                     session().plugged(Jack::Headphones),
+                                                     session().plugged(Jack::LineOut),
+                                                     Clock::now());
+    speaker_ = action.state;
+    if (action.write) hardware.mixer.speaker(action.value);
 }
 
 void CalculatorApp::service(Hardware& hardware) {
@@ -352,7 +369,7 @@ void CalculatorApp::service(Hardware& hardware) {
         power_presses = presses;
         power_pressed();
     }
-    apply_speaker(hardware);
+    reconcile_speaker(hardware);
     flush_settings();
 }
 
