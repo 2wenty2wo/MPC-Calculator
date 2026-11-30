@@ -135,6 +135,15 @@ jobs:
           DOCKERFILE
           ./tools/builder.sh sh -ec 'python3 tools/dependencies.py; sh tests/coverage.sh'
 
+      - name: Upload coverage to Codecov
+        if: (success() || failure()) && hashFiles('build/coverage-decisions.xml') != ''
+        uses: codecov/codecov-action@v7
+        with:
+          files: build/coverage-decisions.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          flags: calculator
+          fail_ci_if_error: false
+
       - name: Upload screen diffs
         if: failure()
         uses: actions/upload-artifact@v7
