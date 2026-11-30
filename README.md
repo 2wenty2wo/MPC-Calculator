@@ -1,21 +1,38 @@
-# MPC Calculator
+<div align="center">
 
-[![CI](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml)
+<img src="assets/splash/splash4-3.png" width="640" alt="MPC Calculator: an MPC Sample with calculator digits on its pads">
 
-<p align="center"><img src="docs/casio-mpc-sample-meme.webp" width="600" alt="Corporate needs you to find the difference between a Casio calculator and an MPC Sample running MPC Calculator. They're the same picture."></p>
+### Counting receipts. Dropping beats.
 
-**Spreadsheets from 9 to 5. Sample chops from 12 to 1.**
 One machine. Zero explaining yourself to IT.
 
-## Has this ever happened to you?
+[![Latest release](https://img.shields.io/github/v/release/2wenty2wo/MPC-Calculator?include_prereleases&label=latest&color=e6243c)](https://github.com/2wenty2wo/MPC-Calculator/releases)
+[![Downloads](https://img.shields.io/github/downloads/2wenty2wo/MPC-Calculator/total?color=ff8a00)](https://github.com/2wenty2wo/MPC-Calculator/releases)
+[![CI](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml)
+[![Licence](https://img.shields.io/badge/licence-AGPL--3.0-0a6cff)](LICENSE)
+<br>
+![Price](https://img.shields.io/badge/price-%240.00-ff8a00)
+![Maths](https://img.shields.io/badge/maths-Microsoft--grade-0a6cff)
+![Beats](https://img.shields.io/badge/beats-on%20lunch%20break-e6243c)
+![As seen on TV](https://img.shields.io/badge/as%20seen%20on-TV-555)
 
-You're halfway through the quarterly numbers when inspiration strikes.
-You reach for your MPC... but it's at home.
-You reach for your calculator... and it has no pads.
+**[⬇️ Download now](https://github.com/2wenty2wo/MPC-Calculator/releases)** &nbsp;·&nbsp; [Controls](#controls) &nbsp;·&nbsp; [Fine print](docs/BUILDING.md)
 
-**There has to be a better way.**
+</div>
 
-## Introducing MPC Calculator!
+---
+
+<p align="center"><img src="docs/casio-mpc-sample-meme.webp" width="520" alt="Corporate needs you to find the difference between a Casio calculator and an MPC Sample running MPC Calculator. They're the same picture."></p>
+
+## 📺 Has this ever happened to you?
+
+> You're halfway through the quarterly numbers when inspiration strikes.<br>
+> You reach for your MPC... but it's at home.<br>
+> You reach for your calculator... and it has no pads.
+>
+> ***There has to be a better way.***
+
+## ✨ Introducing MPC Calculator!
 
 Your Akai MPC Sample, now with the one feature Akai forgot: **long division.**
 
@@ -25,28 +42,48 @@ Your Akai MPC Sample, now with the one feature Akai forgot: **long division.**
 - ✅ Runs Microsoft Calculator's actual maths engine. Same as your work PC. Your boss will never know.
 - ✅ Works with **SampleBoot**, **MP Selector** *and* stock autorun!
 
-<p align="center">
-  <img src="tests/golden/preview-calc-splash.png" width="320" alt="MPC Calculator splash screen">
-  <img src="tests/golden/preview-calc.png" width="320" alt="MPC Calculator showing 1,250 + 375.5 = 1,625.5">
-</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="tests/golden/preview-calc.png" width="280" alt="Calculator showing 1,250 + 375.5 = 1,625.5"></td>
+    <td align="center"><img src="tests/golden/preview-calc-shift.png" width="280" alt="Shift held: split pads show the normal and shifted keys"></td>
+    <td align="center"><img src="tests/golden/preview-calc-settings.png" width="280" alt="Settings with one knob per setting"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Crunching</b></sub></td>
+    <td align="center"><sub><b>Hold Shift</b>: the secret menu</sub></td>
+    <td align="center"><sub><b>Settings</b>: one knob each</sub></td>
+  </tr>
+</table>
 
-## But wait, there's more!
+## 🎁 But wait, there's more!
 
 Hold Shift for **square roots, percentages and double-zero** at NO EXTRA COST.
 
 Lunch break over? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
 
-## Order now!
+## ☎️ Order now!
 
 Yours today for the low, low price of **$0.00**.
-**[Download the 0.1.0 Alpha →](https://github.com/2wenty2wo/MPC-Calculator/releases)**
 
-Card setup and firmware requirements are in the ZIP's `README.txt`.
+> [!TIP]
+> **[Download the latest alpha →](https://github.com/2wenty2wo/MPC-Calculator/releases)**
+> Card setup and firmware requirements are in the ZIP's `README.txt`.
 
-<sub>Operators are not standing by. MPC not included.
-Calculator also not included. Technically, it's the MPC.</sub>
+> [!WARNING]
+> Alpha software. Tested on real hardware by exactly one person. Sample size: 1.
 
-## Controls
+<p align="center"><sub>Operators are not standing by. MPC not included.<br>
+Calculator also not included. Technically, it's the MPC.</sub></p>
+
+---
+
+<a id="controls"></a>
+
+## 🎛️ Controls
+
+<details>
+<summary><b>The cheat sheet</b> (click to expand)</summary>
+<br>
 
 | Control | Does |
 | --- | --- |
@@ -60,8 +97,11 @@ Calculator also not included. Technically, it's the MPC.</sub>
 | Settings: K1 / K2 / K3 | Pad layout / Click sound / Pad brightness |
 | Tap Power | Exit, Turn off or Cancel |
 
+</details>
+
 The fine print and build instructions live in [docs/BUILDING.md](docs/BUILDING.md).
 
-MPC Calculator uses [sample-base](https://github.com/keremimo/sample-base),
+<sub>MPC Calculator uses [sample-base](https://github.com/keremimo/sample-base),
 JUCE and Microsoft Calculator's CalcManager. See [THIRD_PARTY.md](THIRD_PARTY.md)
 for attribution and [LICENSE](LICENSE) for the AGPL-3.0 licence.
+Not affiliated with Akai Professional or Microsoft.</sub>
