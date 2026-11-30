@@ -195,7 +195,7 @@ struct Calculator::Impl {
             // Digit BACK only works while recording a non-empty entry. After a
             // binary '=', BACK clears the equation but leaves the result; a
             // further Erase with nothing left to delete follows with CE. Bare
-            // "n =" leaves an equation BACK cannot clear — CE on that no-op.
+            // "n =" leaves an equation BACK cannot clear, so clear its display here.
             const bool can_delete_digit = manager.IsEngineRecording() && !manager.IsInputEmpty();
             const auto expression_before = engine->display.expression;
             const auto primary_before = engine->display.primary;
@@ -203,7 +203,9 @@ struct Calculator::Impl {
             if (!can_delete_digit) {
                 const bool unchanged = engine->display.expression == expression_before
                                     && engine->display.primary == primary_before;
-                if (expression_before.empty() || unchanged)
+                if (unchanged && !expression_before.empty() && expression_before.back() == L'=')
+                    engine->display.expression.clear();
+                else if (expression_before.empty() || unchanged)
                     manager.SendCommand(Command::CommandCENTR);
             }
             break;

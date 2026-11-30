@@ -362,6 +362,22 @@ static void erase_after_equals_clears_result_like_ce() {
     saved.press(Key::AllClear);
     num(saved, "0", "AC still clears");
     assert(saved.has_memory() && saved.tape_count() == 1);
+
+    Calculator bare;
+    tap(bare, {Key::D8, Key::Equals});
+    assert(!std::string(bare.expression()).empty());
+    bare.press(Key::Backspace);
+    num(bare, "8", "first Erase after bare equals retains result");
+    assert(std::string(bare.expression()).empty());
+    bare.press(Key::Backspace);
+    num(bare, "0", "second Erase after bare equals clears result");
+    assert(std::string(bare.expression()).empty());
+    bare.press(Key::Undo);
+    num(bare, "8", "undo second Erase after bare equals");
+    assert(std::string(bare.expression()).empty());
+    bare.press(Key::Undo);
+    num(bare, "8", "undo first Erase after bare equals");
+    assert(!std::string(bare.expression()).empty());
 }
 
 static void button(CalculatorApp& app, SurfaceButton key, bool pressed = true) {
