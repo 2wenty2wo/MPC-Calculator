@@ -7,7 +7,6 @@
 One machine. Zero explaining yourself to IT.
 
 [![Latest release](https://img.shields.io/github/v/release/2wenty2wo/MPC-Calculator?include_prereleases&label=latest&color=e6243c)](https://github.com/2wenty2wo/MPC-Calculator/releases)
-[![Downloads](https://img.shields.io/github/downloads/2wenty2wo/MPC-Calculator/total?color=ff8a00)](https://github.com/2wenty2wo/MPC-Calculator/releases)
 [![CI](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/2wenty2wo/MPC-Calculator/actions/workflows/ci.yml)
 [![Coverage](https://codecov.io/gh/2wenty2wo/MPC-Calculator/graph/badge.svg)](https://codecov.io/gh/2wenty2wo/MPC-Calculator)
 [![Licence](https://img.shields.io/badge/licence-AGPL--3.0-0a6cff)](LICENSE)
