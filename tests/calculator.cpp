@@ -918,6 +918,19 @@ static void settings_knobs_set_each_row() {
     assert(app.view().settings.layout == PadLayout::Calculator);
     control(app, SurfaceControl::K1, 0, 64);
     assert(app.view().settings.layout == PadLayout::Calculator);
+    control(app, SurfaceControl::K1, 0, 127);
+    button(app, SurfaceButton::Minus);
+    assert(app.view().settings.layout == PadLayout::Mpc);
+    control(app, SurfaceControl::K1, 0, 126);
+    assert(app.view().settings.layout == PadLayout::Mpc);
+
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopLeft);
+    button(app, SurfaceButton::Shift, false);
+    control(app, SurfaceControl::K1, 0, 126);
+    assert(app.view().settings.layout == PadLayout::Calculator);
+
     control(app, SurfaceControl::K2, 0, 0);
     assert(!app.view().settings.click);
     control(app, SurfaceControl::K3, 0, 127);

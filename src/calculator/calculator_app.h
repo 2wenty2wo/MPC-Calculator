@@ -59,6 +59,7 @@ private:
 
     std::filesystem::path settings_file;
     CalculatorSettings settings;
+    std::array<int, 3> settings_knob_bands {-1, -1, -1};
     bool settings_dirty = false;
     std::atomic<unsigned> clicks {0}; // MIDI posts; audio consumes.
     unsigned click_remaining = 0;     // Audio thread only.

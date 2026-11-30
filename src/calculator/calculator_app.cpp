@@ -81,6 +81,10 @@ void CalculatorApp::change_setting(int value, bool absolute, int row) {
     const int old = row == 0 ? int(settings.layout)
                   : row == 1 ? int(settings.click) : int(settings.brightness);
     const int next = absolute ? std::clamp(value, 0, 127) * values / 128 : (old + value + values) % values;
+    if (absolute) {
+        if (settings_knob_bands[row] == next) return;
+        settings_knob_bands[row] = next;
+    }
     if (next == old) return;
     if (row == 0) settings.layout = PadLayout(next);
     else if (row == 1) settings.click = next != 0;
@@ -92,6 +96,7 @@ void CalculatorApp::change_setting(int value, bool absolute, int row) {
 void CalculatorApp::choose_power(int row) {
     if (row == 2) {
         menu = before_power;
+        if (menu == CalculatorPage::Settings) settings_knob_bands.fill(-1);
     } else {
         exit_.store(row == 0 ? CalculatorExit::Exit : CalculatorExit::TurnOff, std::memory_order_relaxed);
     }
@@ -122,6 +127,7 @@ void CalculatorApp::handle_button(SurfaceButton button) {
     if (shifted && button == SurfaceButton::TopLeft && !calc.error()) {
         menu = CalculatorPage::Settings;
         settings_row = 0;
+        settings_knob_bands.fill(-1);
         return;
     }
     if (auto key = button_key(button, shifted)) {
