@@ -26,7 +26,7 @@ import subprocess
 import sys
 from time import gmtime
 import zipfile
-from make_art import selector_art, splash_png
+from make_art import sampleboot_png, selector_art
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -98,7 +98,7 @@ def collect(binary, version, commit):
     files["autorun/autorun.json"] = manifest.encode()
     files["autorun/autorun.check"] = base.autorun_check(manifest, script).encode()
     files["autorun/sampleboot.txt"] = f"{TITLE}\n".encode()
-    files["autorun/sampleboot.png"] = splash_png(ROOT)
+    files["autorun/sampleboot.png"] = sampleboot_png(ROOT)
     files["autorun.sh"] = base.TOP_AUTORUN.read_bytes().replace(b"\r\n", b"\n")
     cover_png, cover_rgb565 = selector_art(ROOT)
     selector = {

@@ -20,6 +20,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import make_art  # noqa: E402
 import make_release  # noqa: E402
 
 
@@ -96,7 +97,9 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(archive_path) as archive:
             self.assertIn("autorun.sh", archive.namelist())
             self.assertEqual(archive.read("autorun/sampleboot.txt"), b"MPC Calculator\n")
-            with Image.open(BytesIO(archive.read("autorun/sampleboot.png"))) as splash:
+            sampleboot = archive.read("autorun/sampleboot.png")
+            self.assertNotEqual(sampleboot, make_art.splash_png(self.root))
+            with Image.open(BytesIO(sampleboot)) as splash:
                 self.assertEqual(splash.size, (320, 240))
                 self.assertIsNone(splash.convert("RGB").crop((0, 0, 320, 46)).getbbox())
                 self.assertIsNone(splash.convert("RGB").crop((0, 194, 320, 240)).getbbox())

@@ -496,7 +496,7 @@ static void startup_splash_dismisses_without_input() {
             juce::Graphics graphics(screen);
             instance.draw(graphics);
         }
-        return screen.getPixelAt(160, 120).getARGB() == 0xffffbb00;
+        return screen.getPixelAt(200, 120).getARGB() == 0xffe6243c;
     };
     assert(showing_art(app));
     control(app, SurfaceControl::K1, 0, 127);

@@ -24,6 +24,10 @@ def splash_png(root):
     return png_bytes(resized(root, "splash4-3.png", (320, 240)))
 
 
+def sampleboot_png(root):
+    return png_bytes(resized(root, "sampleboot4-3.png", (320, 240)))
+
+
 def selector_art(root):
     image = resized(root, "splash1-1.png", (96, 96))
     rgb = image.tobytes()
