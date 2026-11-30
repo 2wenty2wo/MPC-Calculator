@@ -58,8 +58,10 @@ def build(root, jobs):
 
 def prepare(root):
     shutil.copy2(ROOT / "Makefile", root)
-    for folder in ("src", "tests"):
+    for folder in ("src", "tests", "assets"):
         shutil.copytree(ROOT / folder, root / folder)
+    (root / "tools").mkdir()
+    shutil.copy2(ROOT / "tools/make_art.py", root / "tools")
     (root / "base").symlink_to(ROOT / "base", target_is_directory=True)
     (root / "build/obj").mkdir(parents=True)
     (root / "build/deps").symlink_to(ROOT / "build/deps", target_is_directory=True)

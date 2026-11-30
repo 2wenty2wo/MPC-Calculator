@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           ./release.sh "v0.0.0-ci.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          for preview in build/preview-calc{,-shift,-history,-error,-settings,-power}.png; do
+          for preview in build/preview-calc{,-shift,-history,-error,-settings,-power,-splash}.png; do
             test -s "$preview"
           done
 
@@ -50,6 +50,7 @@ jobs:
             build/preview-calc-error.png
             build/preview-calc-settings.png
             build/preview-calc-power.png
+            build/preview-calc-splash.png
 
   checks:
     name: Calculator checks (${{ matrix.mode }})
@@ -82,7 +83,7 @@ jobs:
           CHECK_MODE: ${{ matrix.mode }}
           CHECK_FLAGS: ${{ matrix.flags }}
         run: |
-          docker build --platform linux/arm64 -t sample-base-builder base/tools
+          sh tools/build-image.sh
           ./tools/builder.sh sh -ec '
             python3 tools/dependencies.py
             if [ "$2" = fuzz ]; then
@@ -126,10 +127,10 @@ jobs:
 
       - name: Run the oracle and verify coverage and screens
         run: |
-          docker build --platform linux/arm64 -t sample-base-builder base/tools
+          sh tools/build-image.sh
           docker build --platform linux/arm64 -t sample-base-builder - <<'DOCKERFILE'
           FROM sample-base-builder
-          RUN apt-get update && apt-get install -y --no-install-recommends gcovr python3-pil \
+          RUN apt-get update && apt-get install -y --no-install-recommends gcovr \
               && rm -rf /var/lib/apt/lists/*
           DOCKERFILE
           ./tools/builder.sh sh -ec 'python3 tools/dependencies.py; sh tests/coverage.sh'

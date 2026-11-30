@@ -25,7 +25,7 @@ struct CalculatorView {
 
 class CalculatorApp : public App {
 public:
-    explicit CalculatorApp(std::filesystem::path settings_file = {});
+    explicit CalculatorApp(std::filesystem::path settings_file = {}, bool startup_splash = false);
     void render(const AudioBlock& input, AudioBlock& output) override;
     void surface(const SurfaceEvent& event) override;
     void lights(SurfaceLights& lights, Clock::time_point now) override;
@@ -45,6 +45,7 @@ private:
     void handle_control(const SurfaceInput& input);
     void change_setting(int value, bool absolute);
     void choose_power(int row);
+    bool consume_splash_input(bool pressed);
     void click();
 
     Calculator calc;
@@ -60,6 +61,8 @@ private:
     bool settings_dirty = false;
     std::atomic<unsigned> clicks {0}; // MIDI posts; audio consumes.
     unsigned click_remaining = 0;     // Audio thread only.
+    Clock::time_point splash_until = Clock::time_point::min(); // Locked. Max awaits the first frame.
+    const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.
     juce::Typeface::Ptr font;
 };
 

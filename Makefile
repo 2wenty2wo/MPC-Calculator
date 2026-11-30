@@ -16,6 +16,17 @@ build/obj/calculator_font.o: src/calculator/calculator_font.S $(FONT_FILE)
 	$(CC) -c $< -o $@
 endif
 
+SPLASH_FILE := build/assets/sampleboot.png
+OBJECTS += build/obj/calculator_splash.o
+$(TARGET): build/obj/calculator_splash.o
+
+$(SPLASH_FILE): assets/splash/splash4-3.png tools/make_art.py
+	python3 tools/make_art.py $@
+
+build/obj/calculator_splash.o: src/calculator/calculator_splash.S $(SPLASH_FILE)
+	@mkdir -p $(@D)
+	$(CC) -c $< -o $@
+
 TEST_SUPPORT := $(filter-out build/obj/main.o,$(OBJECTS))
 TEST_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_test.o
 STRESS_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_stress_test.o

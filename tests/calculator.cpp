@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <sys/wait.h>
 
 using Key = Calculator::Key;
@@ -426,6 +427,48 @@ static void settings_edit_and_round_trip() {
     assert(!save_calculator_settings(scratch.folder / "missing" / "settings", settings));
     std::ofstream(file) << "v1: garbage\n";
     assert(load_calculator_settings(file).layout == PadLayout::Mpc);
+}
+
+static void startup_splash_dismisses_without_input() {
+    Session session;
+    CalculatorApp app({}, true);
+    app.attach(session);
+    juce::Image screen(juce::Image::ARGB, screen_width, screen_height, true);
+    auto showing_art = [&](CalculatorApp& instance) {
+        {
+            juce::Graphics graphics(screen);
+            instance.draw(graphics);
+        }
+        return screen.getPixelAt(160, 120).getARGB() == 0xffffbb00;
+    };
+    assert(showing_art(app));
+    control(app, SurfaceControl::K1, 0, 127);
+    assert(showing_art(app) && app.view().decimals == -1);
+    pad(app, 0);
+    assert(!showing_art(app) && app.view().result == "0");
+    pad(app, 1);
+    assert(app.view().result == "2");
+
+    CalculatorApp buttons({}, true);
+    buttons.attach(session);
+    button(buttons, SurfaceButton::TopLeft, false);
+    assert(showing_art(buttons));
+    button(buttons, SurfaceButton::TopLeft);
+    assert(!showing_art(buttons) && buttons.view().saved.empty());
+
+    CalculatorApp power({}, true);
+    power.attach(session);
+    power.power_pressed();
+    assert(!showing_art(power) && power.view().page == CalculatorPage::Main);
+    power.power_pressed();
+    assert(power.view().page == CalculatorPage::Power);
+
+    CalculatorApp timed({}, true);
+    timed.attach(session);
+    assert(showing_art(timed));
+    std::this_thread::sleep_for(std::chrono::milliseconds(1600));
+    pad(timed, 2);
+    assert(!showing_art(timed) && timed.view().result == "3");
 }
 
 static void error_keys_start_fresh_and_preserve_memory() {
@@ -902,6 +945,7 @@ int main(int argc, char** argv) {
         {"settings_card_marker", settings_card_marker},
         {"all_pad_input", exhaustive_pad_input},
         {"all_button_wheel_input", exhaustive_buttons_and_wheel},
+        {"startup_splash", startup_splash_dismisses_without_input},
         {"error_keys_start_fresh", error_keys_start_fresh_and_preserve_memory},
         {"history_selection", history_selection_reuses_or_closes},
         {"power_menu_systemctl", power_menu_actions_and_mock_systemctl},

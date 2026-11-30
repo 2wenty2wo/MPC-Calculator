@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 [ -f base/base.mk ] || git submodule update --init
-docker build --platform linux/arm64 -t sample-base-builder base/tools
+sh tools/build-image.sh
 ./tools/builder.sh sh -ec '
     python3 tools/dependencies.py
     make -j"$1" all build/calculator-test

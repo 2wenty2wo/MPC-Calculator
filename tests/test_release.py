@@ -3,17 +3,20 @@
 """The release zip's autorun is signed, its files are checked and its boot
 hands the sample-base folder to the SD boot scripts."""
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -23,7 +26,7 @@ import make_release  # noqa: E402
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         temp = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        for name in ("install", "release", "licenses"):
+        for name in ("install", "release", "licenses", "assets"):
             shutil.copytree(ROOT / name, temp / name)
         for name in ("device.py", "LICENSE", "THIRD_PARTY.md"):
             shutil.copyfile(ROOT / name, temp / name)
@@ -93,6 +96,11 @@ class ReleaseTests(unittest.TestCase):
         with zipfile.ZipFile(archive_path) as archive:
             self.assertIn("autorun.sh", archive.namelist())
             self.assertEqual(archive.read("autorun/sampleboot.txt"), b"MPC Calculator\n")
+            with Image.open(BytesIO(archive.read("autorun/sampleboot.png"))) as splash:
+                self.assertEqual(splash.size, (320, 240))
+                self.assertIsNone(splash.convert("RGB").crop((0, 0, 320, 46)).getbbox())
+                self.assertIsNone(splash.convert("RGB").crop((0, 194, 320, 240)).getbbox())
+                self.assertIsNotNone(splash.convert("RGB").getbbox())
             manifest = json.loads(archive.read("autorun/autorun.json"))
             self.assertEqual(manifest["value0"]["scripts"][0]["path"], "autorun.sh")
             worker = archive.read("autorun/sample-base/sd-worker.sh")
@@ -100,7 +108,8 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn(b"sample-base", copy_list)
             self.assertEqual(archive.read("autorun/sample-base/sample-base"), self.binary.read_bytes())
             prefix = "firmware/mpc-calculator/"
-            expected = {"name", "run.sh", "akai", "caption", "sample-base", "restore-stock.sh"}
+            expected = {"name", "run.sh", "akai", "caption", "sample-base", "restore-stock.sh",
+                        "cover.png", "cover.rgb565"}
             self.assertEqual({path.removeprefix(prefix) for path in archive.namelist() if path.startswith(prefix)},
                              expected | {"SHA256SUMS"})
             self.assertEqual(archive.read(prefix + "name"), b"MPC Calculator\n")
@@ -108,6 +117,18 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn(b"SIL OPEN FONT LICENSE", archive.read("licenses/JetBrainsMono-OFL.txt"))
             self.assertEqual(archive.read(prefix + "akai"), b"1.3.0.12\n1.4.0.7\n1.4.0.8\n")
             self.assertEqual(archive.read(prefix + "sample-base"), self.binary.read_bytes())
+            with Image.open(BytesIO(archive.read(prefix + "cover.png"))) as cover:
+                self.assertEqual(cover.size, (96, 96))
+                pixels = cover.convert("RGB")
+                self.assertIsNotNone(pixels.getbbox())
+            raw = archive.read(prefix + "cover.rgb565")
+            self.assertEqual(len(raw), 96 * 96 * 2)
+            rgb = pixels.tobytes()
+            for index, (word,) in enumerate(struct.iter_unpack("<H", raw)):
+                r, g, b = word >> 11, (word >> 5) & 63, word & 31
+                decoded = ((r << 3) | (r >> 2), (g << 2) | (g >> 4), (b << 3) | (b >> 2))
+                png = rgb[index * 3:index * 3 + 3]
+                self.assertTrue(all(abs(a - b) <= cap for a, b, cap in zip(decoded, png, (7, 3, 7))))
             lines = archive.read(prefix + "SHA256SUMS").decode().splitlines()
             entries = {name: digest for digest, name in (line.split("  ") for line in lines)}
             self.assertEqual(set(entries), expected)

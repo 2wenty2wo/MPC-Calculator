@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 ROOT = Path(__file__).resolve().parents[1]
 SCREENS = ("", "-shift", "-history", "-error", "-settings", "-power", "-grouped",
            "-negative", "-scientific", "-rounding", "-empty-history", "-calculator-shift",
-           "-memory-empty", "-memory-set", "-error-root", "-error-overflow")
+           "-memory-empty", "-memory-set", "-error-root", "-error-overflow", "-splash")
 SIZE = (320, 240)
 
 

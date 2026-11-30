@@ -7,9 +7,20 @@
 #include <cmath>
 #include <utility>
 
+extern "C" {
+extern const unsigned char calculator_splash_start[];
+extern const unsigned char calculator_splash_end[];
+}
+
 namespace {
 using K = Calculator::Key;
 constexpr double full_scale = 2147483647.0;
+
+juce::Image load_splash() {
+    const auto size = reinterpret_cast<uintptr_t>(calculator_splash_end)
+                    - reinterpret_cast<uintptr_t>(calculator_splash_start);
+    return juce::ImageFileFormat::loadFrom(calculator_splash_start, size);
+}
 
 std::optional<K> button_key(SurfaceButton button, bool shifted) {
     switch (button) {
@@ -25,8 +36,11 @@ std::optional<K> button_key(SurfaceButton button, bool shifted) {
 }
 } // namespace
 
-CalculatorApp::CalculatorApp(std::filesystem::path settings_path)
-    : settings_file(std::move(settings_path)), settings(load_calculator_settings(settings_file)) {}
+CalculatorApp::CalculatorApp(std::filesystem::path settings_path, bool startup_splash)
+    : settings_file(std::move(settings_path)), settings(load_calculator_settings(settings_file)),
+      splash_image(startup_splash ? load_splash() : juce::Image {}) {
+    if (splash_image.isValid()) splash_until = Clock::time_point::max();
+}
 
 void CalculatorApp::click() {
     if (settings.click) clicks.fetch_add(1, std::memory_order_relaxed);
@@ -130,12 +144,22 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
     }
 }
 
+bool CalculatorApp::consume_splash_input(bool pressed) {
+    if (Clock::now() >= splash_until) return false;
+    if (pressed) splash_until = Clock::time_point::min();
+    return true;
+}
+
 void CalculatorApp::surface(const SurfaceEvent& event) {
     const auto& input = event.input;
+    const bool button_pressed = input.kind == SurfaceInput::Kind::Button && input.pressed;
+    const bool pad_pressed = event.pad >= 0 && event.pad < 16 && (event.midi.status & 0xf0) == 0x90 && event.midi.value;
+    const bool prompting = session().prompting.load();
+    std::lock_guard<std::mutex> hold(calc_lock);
+    if (!prompting && consume_splash_input(button_pressed || pad_pressed)) return;
     if (is_button(input, SurfaceButton::Shift)) {
         shift_held.store(input.pressed, std::memory_order_relaxed);
-        if (input.pressed && !session().prompting.load()) {
-            std::lock_guard<std::mutex> hold(calc_lock);
+        if (input.pressed && !prompting) {
             if (menu == CalculatorPage::Main) {
                 if (calc.viewing_tape()) calc.close_tape();
                 else if (calc.error()) calc.press(K::Backspace);
@@ -143,19 +167,18 @@ void CalculatorApp::surface(const SurfaceEvent& event) {
         }
         return;
     }
-    if (session().prompting.load() || finished()) return;
-    std::lock_guard<std::mutex> hold(calc_lock);
-    if (input.kind == SurfaceInput::Kind::Button && input.pressed)
+    if (prompting || finished()) return;
+    if (button_pressed)
         handle_button(SurfaceButton(input.index));
     else if (input.kind == SurfaceInput::Kind::Control)
         handle_control(input);
-    else if (event.pad >= 0 && event.pad < 16 && (event.midi.status & 0xf0) == 0x90 && event.midi.value)
+    else if (pad_pressed)
         handle_pad(unsigned(event.pad));
 }
 
 void CalculatorApp::power_pressed() {
     std::lock_guard<std::mutex> hold(calc_lock);
-    if (finished()) return;
+    if (finished() || consume_splash_input(true)) return;
     if (menu == CalculatorPage::Power) {
         choose_power(2);
         return;
@@ -238,6 +261,17 @@ CalculatorView CalculatorApp::view() {
 }
 
 void CalculatorApp::draw(juce::Graphics& g) {
+    bool show_splash;
+    {
+        std::lock_guard<std::mutex> hold(calc_lock);
+        const auto now = Clock::now();
+        if (splash_until == Clock::time_point::max()) splash_until = now + std::chrono::milliseconds(1500);
+        show_splash = now < splash_until;
+    }
+    if (show_splash) {
+        g.drawImageAt(splash_image, 0, 0);
+        return;
+    }
     if (!font) font = calculator_typeface();
     draw_calculator_page(g, font, view());
 }

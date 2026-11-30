@@ -26,6 +26,7 @@ import subprocess
 import sys
 from time import gmtime
 import zipfile
+from make_art import selector_art, splash_png
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -97,7 +98,9 @@ def collect(binary, version, commit):
     files["autorun/autorun.json"] = manifest.encode()
     files["autorun/autorun.check"] = base.autorun_check(manifest, script).encode()
     files["autorun/sampleboot.txt"] = f"{TITLE}\n".encode()
+    files["autorun/sampleboot.png"] = splash_png(ROOT)
     files["autorun.sh"] = base.TOP_AUTORUN.read_bytes().replace(b"\r\n", b"\n")
+    cover_png, cover_rgb565 = selector_art(ROOT)
     selector = {
         "name": f"{TITLE}\n".encode(),
         "run.sh": (ROOT / "install/mpselector-run.sh").read_bytes().replace(b"\r\n", b"\n"),
@@ -105,6 +108,8 @@ def collect(binary, version, commit):
         "caption": b"Press Power, then Exit\n",
         "sample-base": executable,
         "restore-stock.sh": selector_restore(files[f"{PACKAGE}/restore-stock.sh"]),
+        "cover.png": cover_png,
+        "cover.rgb565": cover_rgb565,
     }
     files.update({f"{SELECTOR_PACKAGE}/{name}": data for name, data in selector.items()})
     files[f"{SELECTOR_PACKAGE}/SHA256SUMS"] = sums(files, SELECTOR_PACKAGE + "/").encode()

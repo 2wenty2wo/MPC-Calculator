@@ -8,6 +8,9 @@ for card setup and firmware requirements.
 
 ## Controls
 
+The startup splash shows for about 1.5 seconds. Press any pad or button to
+dismiss it. The first press only dismisses the splash.
+
 | Control | Calculator key |
 | --- | --- |
 | Pads 1–4 / 5–8 / 9–12 / 13–16 | `1 2 3 4` / `5 6 7 8` / `9 0 . =` / `+ − × ÷` |
@@ -35,7 +38,7 @@ exceeds 128 actions, undo pauses until the next AC.
 
 1. Run `git submodule update --init`.
 2. Run `./build.sh` with Docker. It creates `build/mpc-calculator` and
-   `build/preview-calc.png` plus Shift, History, Error, Settings and Power previews.
+   `build/preview-calc.png` plus Shift, History, Error, Settings, Power and splash previews.
 3. Run `./release.sh v0.2.0` from a clean checkout to build the ZIP in `dist/`.
 
 Preview PNGs are compared pixel for pixel against `tests/golden/`.

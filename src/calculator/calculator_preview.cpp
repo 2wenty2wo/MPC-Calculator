@@ -46,6 +46,13 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-settings"), view, face);
     view.page = CalculatorPage::Power;
     capture(variant("-power"), view, face);
+    juce::Image splash(juce::Image::ARGB, screen_width, screen_height, true);
+    {
+        juce::Graphics graphics(splash);
+        CalculatorApp app({}, true);
+        app.draw(graphics);
+    }
+    save_png(splash, variant("-splash").string());
     return 0;
 }
 
