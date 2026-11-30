@@ -937,7 +937,15 @@ static void history_knob_maps_bands() {
         pad(app, digit_pad);
         pad(app, 11); // =
     };
+    control(app, SurfaceControl::K2, 0, 127);
+    assert(app.view().page == CalculatorPage::Main && app.view().history_count == 0);
     entry(0); // 1+1=
+    control(app, SurfaceControl::K2, 0, 127);
+    assert(app.view().page == CalculatorPage::History);
+    assert(app.view().history_count == 1 && app.view().history_index == 0);
+    control(app, SurfaceControl::K2, 0, 0);
+    assert(app.view().history_index == 0);
+    button(app, SurfaceButton::Erase);
     entry(1); // 2+2=
     entry(2); // 3+3=
     entry(3); // 4+4=
@@ -952,6 +960,15 @@ static void history_knob_maps_bands() {
     assert(app.view().history_index == 3);
     control(app, SurfaceControl::Wheel, -1);
     assert(app.view().history_index == 2);
+    control(app, SurfaceControl::K2, 0, 126);
+    assert(app.view().history_index == 2);
+
+    button(app, SurfaceButton::Erase);
+    control(app, SurfaceControl::Wheel, 1);
+    control(app, SurfaceControl::Wheel, -1);
+    assert(app.view().history_index == 2);
+    control(app, SurfaceControl::K2, 0, 126);
+    assert(app.view().history_index == 3);
 }
 
 static void power_menu_actions_and_mock_systemctl() {

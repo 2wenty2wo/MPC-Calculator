@@ -138,7 +138,10 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         const int delta = std::clamp(input.delta, -2, 2);
         if (menu == CalculatorPage::Power) power_row = std::clamp(power_row + delta, 0, 2);
         else if (menu == CalculatorPage::Settings) settings_row = std::clamp(settings_row + delta, 0, 2);
-        else calc.scroll_tape(input.delta);
+        else {
+            if (!calc.viewing_tape()) history_knob_band = -1;
+            calc.scroll_tape(input.delta);
+        }
     } else if (is_control(input, SurfaceControl::K1)) {
         if (menu == CalculatorPage::Settings) change_setting(input.value, true, 0);
         else if (menu == CalculatorPage::Main) calc.set_decimals(int(input.value) * 8 / 128 - 1);
@@ -146,7 +149,12 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         if (menu == CalculatorPage::Settings) change_setting(input.value, true, 1);
         else if (menu == CalculatorPage::Main) {
             const int count = calc.tape_count();
-            if (count) calc.seek_tape(int(input.value) * count / 128);
+            if (!count) return;
+            const int band = int(input.value) * count / 128;
+            if (calc.viewing_tape() && count == history_knob_count && band == history_knob_band) return;
+            history_knob_count = count;
+            history_knob_band = band;
+            calc.seek_tape(band);
         }
     } else if (is_control(input, SurfaceControl::K3)) {
         if (menu == CalculatorPage::Settings) change_setting(input.value, true, 2);

@@ -53,6 +53,7 @@ private:
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;
     int settings_row = 0, power_row = 0;
+    int history_knob_band = -1, history_knob_count = 0;
     uint64_t power_presses = 0; // Service thread only.
     std::atomic<CalculatorExit> exit_ {CalculatorExit::Running};
 
