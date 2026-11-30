@@ -37,6 +37,12 @@ exceeds 128 actions, undo pauses until the next AC.
    `build/preview-calc.png` plus Shift, History, Error, Settings and Power previews.
 3. Run `./release.sh v0.2.0` from a clean checkout to build the ZIP in `dist/`.
 
+The six preview PNGs are compared pixel for pixel against `tests/golden/`.
+After an intentional visual change, run `./build.sh` and review the previews.
+With Pillow installed, run `UPDATE_GOLDEN=1 python3 tests/compare_previews.py`
+to replace the references. Without that variable, the command writes any
+pixel differences to `build/golden-diffs/`.
+
 The device helper uses sample-base's commands and defaults to Calculator.
 Run `python3 device.py --help` for the command list.
 

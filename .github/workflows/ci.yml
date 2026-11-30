@@ -50,3 +50,73 @@ jobs:
             build/preview-calc-error.png
             build/preview-calc-settings.png
             build/preview-calc-power.png
+
+  checks:
+    name: Calculator checks (${{ matrix.mode }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: fuzz
+            flags: -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+          - mode: threads
+            flags: -O1 -g -fsanitize=thread -fno-omit-frame-pointer
+    env:
+      CALCULATOR_BUILD_AS_HOST: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Cache pinned dependencies
+        uses: actions/cache@v5
+        with:
+          path: build/deps
+          key: arm64-deps-${{ hashFiles('tools/dependencies.py', 'base/tools/dependencies.py', 'src/*/dependencies.py', 'src/calculator/calcmanager-state.patch') }}
+
+      - name: Build and run instrumented checks
+        env:
+          CHECK_MODE: ${{ matrix.mode }}
+          CHECK_FLAGS: ${{ matrix.flags }}
+        run: |
+          docker build --platform linux/arm64 -t sample-base-builder base/tools
+          ./tools/builder.sh sh -ec '
+            python3 tools/dependencies.py
+            if [ "$2" = fuzz ]; then
+              make -j2 CALCULATOR_CHECK_FLAGS="$1" build/calculator-stress build/mpc-calculator
+              export ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1
+              export LSAN_OPTIONS=suppressions=tests/lsan.supp
+              CALCULATOR_FUZZ_RANDOM=1 timeout 60s build/calculator-stress fuzz
+              timeout 20s build/mpc-calculator --preview-calc build/preview-calc.png
+            else
+              make -j2 CALCULATOR_CHECK_FLAGS="$1" build/calculator-stress
+            fi
+          ' sh "$CHECK_FLAGS" "$CHECK_MODE"
+
+      - name: Run ThreadSanitizer
+        if: matrix.mode == 'threads'
+        run: |
+          # GCC's arm64 TSan needs the personality syscall to disable ASLR.
+          docker run --rm --platform linux/arm64 --network none --cap-drop ALL \
+            --security-opt seccomp=unconfined --user "$(id -u):$(id -g)" \
+            --mount "type=bind,source=$PWD,target=/work,readonly" \
+            -e TSAN_OPTIONS=halt_on_error=1 sample-base-builder \
+            timeout 20s build/calculator-stress threads
+
+      - name: Compare golden screens
+        if: matrix.mode == 'fuzz'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          /usr/bin/python3 tests/compare_previews.py
+
+      - name: Upload screen diffs
+        if: failure() && matrix.mode == 'fuzz'
+        uses: actions/upload-artifact@v7
+        with:
+          name: calculator-screen-diffs
+          path: build/golden-diffs/*.png
+          if-no-files-found: ignore

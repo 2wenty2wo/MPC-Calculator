@@ -5,6 +5,7 @@
 #include "calculator/calculator_app.h"
 #include "runtime/session.h"
 #include <cassert>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -16,6 +17,30 @@
 #include <string>
 
 using Key = Calculator::Key;
+
+// Inject card errors into the real settings writer without mounting a device
+// or depending on whether the test process runs as root.
+enum class SettingsFault { None, ReadOnly, Full, Interrupted, ShortWrite };
+static SettingsFault settings_fault = SettingsFault::None;
+
+extern "C" int __real_mkstemp(char*);
+extern "C" int __wrap_mkstemp(char* path) {
+    if (settings_fault == SettingsFault::ReadOnly) {
+        errno = EROFS;
+        return -1;
+    }
+    return __real_mkstemp(path);
+}
+
+extern "C" ssize_t __real_write(int, const void*, size_t);
+extern "C" ssize_t __wrap_write(int fd, const void* bytes, size_t count) {
+    if (settings_fault == SettingsFault::Full || settings_fault == SettingsFault::Interrupted) {
+        errno = settings_fault == SettingsFault::Full ? ENOSPC : EINTR;
+        if (settings_fault == SettingsFault::Interrupted) settings_fault = SettingsFault::None;
+        return -1;
+    }
+    return __real_write(fd, bytes, settings_fault == SettingsFault::ShortWrite ? count - 1 : count);
+}
 
 static void tap(Calculator& c, std::initializer_list<Key> keys) {
     for (Key k : keys) c.press(k);
@@ -370,6 +395,56 @@ static void error_keys_start_fresh_and_preserve_memory() {
     num(c, "-1", "undo backs out the failing operation");
 }
 
+static void malformed_settings_use_defaults() {
+    Scratch scratch;
+    const auto path = scratch.folder / "settings";
+    const auto check_defaults = [](const CalculatorSettings& actual) {
+        const CalculatorSettings defaults;
+        assert(actual.layout == defaults.layout);
+        assert(actual.click == defaults.click);
+        assert(actual.brightness == defaults.brightness);
+    };
+    check_defaults(load_calculator_settings({}));
+    check_defaults(load_calculator_settings(path));
+    const std::array invalid {std::string{}, std::string(80, 'x'), std::string("v1: 1"),
+        std::string("v2: 1 0 2;"), std::string("v1: 2 0 2;"), std::string("v1: 1x0 2;"),
+        std::string("v1: 1 2 2;"), std::string("v1: 1 0x2;"), std::string("v1: 1 0 /;"),
+        std::string("v1: 1 0 3;"), std::string("v1: 1 0 2!")};
+    for (const auto& contents : invalid) {
+        std::ofstream(path) << contents;
+        check_defaults(load_calculator_settings(path));
+    }
+}
+
+static void failed_settings_writes_preserve_saved_file() {
+    Scratch scratch;
+    const auto path = scratch.folder / "settings";
+    const CalculatorSettings saved;
+    const CalculatorSettings changed {PadLayout::Calculator, false, CalculatorSettings::Brightness::Bright};
+    assert(save_calculator_settings(path, saved));
+    for (auto fault : {SettingsFault::ReadOnly, SettingsFault::Full, SettingsFault::ShortWrite}) {
+        settings_fault = fault;
+        const bool wrote = save_calculator_settings(path, changed);
+        settings_fault = SettingsFault::None;
+        assert(!wrote);
+        const auto previous = load_calculator_settings(path);
+        assert(previous.layout == saved.layout && previous.click == saved.click &&
+               previous.brightness == saved.brightness);
+        assert(std::distance(std::filesystem::directory_iterator(scratch.folder),
+                             std::filesystem::directory_iterator{}) == 1);
+    }
+    assert(!save_calculator_settings({}, changed));
+    const auto directory = scratch.folder / "directory";
+    std::filesystem::create_directory(directory);
+    assert(!save_calculator_settings(directory, changed));
+    assert(std::distance(std::filesystem::directory_iterator(scratch.folder),
+                         std::filesystem::directory_iterator{}) == 2);
+    settings_fault = SettingsFault::Interrupted;
+    const bool retried = save_calculator_settings(path, changed);
+    settings_fault = SettingsFault::None;
+    assert(retried && load_calculator_settings(path).layout == changed.layout);
+}
+
 static void history_selection_reuses_or_closes() {
     Session session;
     CalculatorApp app;
@@ -470,6 +545,8 @@ int main(int argc, char** argv) {
         {"keys_in_engine_modes", keys_are_safe_across_engine_modes},
         {"pad_layouts_and_shift_labels", both_pad_layouts_and_shift_labels},
         {"settings_persistence", settings_edit_and_round_trip},
+        {"settings_malformed", malformed_settings_use_defaults},
+        {"settings_write_failures", failed_settings_writes_preserve_saved_file},
         {"error_keys_start_fresh", error_keys_start_fresh_and_preserve_memory},
         {"history_selection", history_selection_reuses_or_closes},
         {"power_menu_systemctl", power_menu_actions_and_mock_systemctl},

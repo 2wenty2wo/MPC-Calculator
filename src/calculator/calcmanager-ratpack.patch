@@ -1,0 +1,21 @@
+diff --git a/src/CalcManager/Ratpack/support.cpp b/src/CalcManager/Ratpack/support.cpp
+--- a/src/CalcManager/Ratpack/support.cpp
++++ b/src/CalcManager/Ratpack/support.cpp
+@@ -43,6 +43,7 @@
+ #define DUMPRAWRAT(v)
+ #define DUMPRAWNUM(v)
+ #define READRAWRAT(v)                                                                                                                                          \
++    destroyrat(v);                                                                                                                                             \
+     createrat(v);                                                                                                                                              \
+     DUPNUM((v)->pp, (&(init_p_##v)));                                                                                                                          \
+     DUPNUM((v)->pq, (&(init_q_##v)));
+diff --git a/src/CalcManager/CEngine/scifunc.cpp b/src/CalcManager/CEngine/scifunc.cpp
+--- a/src/CalcManager/CEngine/scifunc.cpp
++++ b/src/CalcManager/CEngine/scifunc.cpp
+@@ -205,2 +205,6 @@
+         case IDC_SQRT: /* Square Root */
++            if (rat < 0)
++            {
++                throw(CALC_E_DOMAIN);
++            }
+             result = Root(rat, 2);

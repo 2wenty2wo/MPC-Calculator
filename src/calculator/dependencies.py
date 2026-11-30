@@ -66,8 +66,9 @@ def prepare(root):
             "#endif\n"
         )
         pch.write_text(text, encoding="utf-8")
-    patch = Path(__file__).with_name("calcmanager-state.patch").resolve()
     git_apply = ["git", "-C", str(path), "apply"]
-    applied = subprocess.run([*git_apply, "--reverse", "--check", str(patch)], capture_output=True)
-    if applied.returncode != 0:
-        subprocess.run([*git_apply, str(patch)], check=True)
+    for name in ("calcmanager-state.patch", "calcmanager-ratpack.patch"):
+        patch = Path(__file__).with_name(name).resolve()
+        applied = subprocess.run([*git_apply, "--reverse", "--check", str(patch)], capture_output=True)
+        if applied.returncode != 0:
+            subprocess.run([*git_apply, str(patch)], check=True)

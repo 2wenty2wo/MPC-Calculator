@@ -1,0 +1,2 @@
+# Fontconfig retains its parsed system font configuration at process exit.
+leak:libfontconfig.so.1

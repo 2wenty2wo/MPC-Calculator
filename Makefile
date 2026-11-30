@@ -16,16 +16,27 @@ build/obj/calculator_font.o: src/calculator/calculator_font.S $(FONT_FILE)
 	$(CC) -c $< -o $@
 endif
 
-TEST_OBJECTS := $(filter-out build/obj/main.o,$(OBJECTS)) build/obj/calculator_test.o
+TEST_SUPPORT := $(filter-out build/obj/main.o,$(OBJECTS))
+TEST_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_test.o
+STRESS_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_stress_test.o
+
+# Use a fresh build tree for instrumented tests. Keep the dependency objects unchanged.
+ifneq ($(strip $(CALCULATOR_CHECK_FLAGS)),)
+$(patsubst src/%.cpp,build/obj/%.o,$(APP_SOURCES)) build/obj/calculator_test.o build/obj/calculator_stress_test.o: private CXXFLAGS += $(CALCULATOR_CHECK_FLAGS)
+LDLIBS += $(CALCULATOR_CHECK_FLAGS)
+endif
 .PHONY: calculator-test
 calculator-test: build/calculator-test
 	./build/calculator-test
 
 build/calculator-test: $(TEST_OBJECTS)
-	$(CXX) $(TEST_OBJECTS) $(LDLIBS) -o $@
+	$(CXX) $(TEST_OBJECTS) $(LDLIBS) -Wl,--wrap=write,--wrap=mkstemp -o $@
 
-build/obj/calculator_test.o: tests/calculator.cpp
+build/calculator-stress: $(STRESS_OBJECTS)
+	$(CXX) $(STRESS_OBJECTS) $(LDLIBS) -o $@
+
+build/obj/%_test.o: tests/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG -Wall -Wextra -Werror -c $< -o $@
 
--include $(CALC_MANAGER_OBJS:.o=.d) build/obj/calculator_test.d
+-include $(CALC_MANAGER_OBJS:.o=.d) build/obj/calculator_test.d build/obj/calculator_stress_test.d
