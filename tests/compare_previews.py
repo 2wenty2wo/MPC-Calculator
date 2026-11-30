@@ -9,7 +9,9 @@ from PIL import Image, ImageChops
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCREENS = ("", "-shift", "-history", "-error", "-settings", "-power")
+SCREENS = ("", "-shift", "-history", "-error", "-settings", "-power", "-grouped",
+           "-negative", "-scientific", "-rounding", "-empty-history", "-calculator-shift",
+           "-memory-empty", "-memory-set", "-error-root", "-error-overflow")
 SIZE = (320, 240)
 
 
@@ -53,7 +55,7 @@ def main():
         difference(expected, actual).save(diffs / name)
         print(f"{name} differs from its golden image. Diff saved to {diffs / name}")
     if not failed:
-        print("Updated six golden images" if update else "All six golden images match")
+        print(f"Updated {len(SCREENS)} golden images" if update else f"All {len(SCREENS)} golden images match")
     return int(failed)
 
 

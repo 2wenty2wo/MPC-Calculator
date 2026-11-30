@@ -106,15 +106,36 @@ jobs:
             -e TSAN_OPTIONS=halt_on_error=1 sample-base-builder \
             timeout 20s build/calculator-stress threads
 
-      - name: Compare golden screens
-        if: matrix.mode == 'fuzz'
+  coverage:
+    name: Calculator oracle, coverage and golden screens
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 8
+    env:
+      CALCULATOR_BUILD_AS_HOST: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Cache pinned dependencies
+        uses: actions/cache@v5
+        with:
+          path: build/deps
+          key: arm64-deps-${{ hashFiles('tools/dependencies.py', 'base/tools/dependencies.py', 'src/*/dependencies.py', 'src/calculator/calcmanager-state.patch') }}
+
+      - name: Run the oracle and verify coverage and screens
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-pil
-          /usr/bin/python3 tests/compare_previews.py
+          docker build --platform linux/arm64 -t sample-base-builder base/tools
+          docker build --platform linux/arm64 -t sample-base-builder - <<'DOCKERFILE'
+          FROM sample-base-builder
+          RUN apt-get update && apt-get install -y --no-install-recommends gcovr python3-pil \
+              && rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+          ./tools/builder.sh sh -ec 'python3 tools/dependencies.py; sh tests/coverage.sh'
 
       - name: Upload screen diffs
-        if: failure() && matrix.mode == 'fuzz'
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: calculator-screen-diffs

@@ -19,6 +19,7 @@ endif
 TEST_SUPPORT := $(filter-out build/obj/main.o,$(OBJECTS))
 TEST_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_test.o
 STRESS_OBJECTS := $(TEST_SUPPORT) build/obj/calculator_stress_test.o
+ORACLE_OBJECTS := build/obj/calculator/calculator.o $(CALC_MANAGER_OBJS) build/obj/calculator_cli_test.o
 
 # Use a fresh build tree for instrumented tests. Keep the dependency objects unchanged.
 ifneq ($(strip $(CALCULATOR_CHECK_FLAGS)),)
@@ -30,13 +31,16 @@ calculator-test: build/calculator-test
 	./build/calculator-test
 
 build/calculator-test: $(TEST_OBJECTS)
-	$(CXX) $(TEST_OBJECTS) $(LDLIBS) -Wl,--wrap=write,--wrap=mkstemp -o $@
+	$(CXX) $(TEST_OBJECTS) $(LDLIBS) -Wl,--wrap=write,--wrap=mkstemp,--wrap=fsync,--wrap=close -o $@
 
 build/calculator-stress: $(STRESS_OBJECTS)
 	$(CXX) $(STRESS_OBJECTS) $(LDLIBS) -o $@
+
+build/calculator-cli: $(ORACLE_OBJECTS)
+	$(CXX) $(ORACLE_OBJECTS) $(LDLIBS) -o $@
 
 build/obj/%_test.o: tests/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -UNDEBUG -Wall -Wextra -Werror -c $< -o $@
 
--include $(CALC_MANAGER_OBJS:.o=.d) build/obj/calculator_test.d build/obj/calculator_stress_test.d
+-include $(CALC_MANAGER_OBJS:.o=.d) build/obj/calculator_test.d build/obj/calculator_stress_test.d build/obj/calculator_cli_test.d

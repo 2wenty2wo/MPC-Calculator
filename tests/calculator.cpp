@@ -3,6 +3,7 @@
 // Acceptance tests for the CalcManager-backed calculator adapter.
 #include "calculator/calculator.h"
 #include "calculator/calculator_app.h"
+#include "runtime/screen.h"
 #include "runtime/session.h"
 #include <cassert>
 #include <cerrno>
@@ -15,12 +16,13 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <sys/wait.h>
 
 using Key = Calculator::Key;
 
 // Inject card errors into the real settings writer without mounting a device
 // or depending on whether the test process runs as root.
-enum class SettingsFault { None, ReadOnly, Full, Interrupted, ShortWrite };
+enum class SettingsFault { None, ReadOnly, Full, Interrupted, ShortWrite, Sync, Close };
 static SettingsFault settings_fault = SettingsFault::None;
 
 extern "C" int __real_mkstemp(char*);
@@ -40,6 +42,25 @@ extern "C" ssize_t __wrap_write(int fd, const void* bytes, size_t count) {
         return -1;
     }
     return __real_write(fd, bytes, settings_fault == SettingsFault::ShortWrite ? count - 1 : count);
+}
+
+extern "C" int __real_fsync(int);
+extern "C" int __wrap_fsync(int fd) {
+    if (settings_fault == SettingsFault::Sync) {
+        errno = EIO;
+        return -1;
+    }
+    return __real_fsync(fd);
+}
+
+extern "C" int __real_close(int);
+extern "C" int __wrap_close(int fd) {
+    const auto result = __real_close(fd);
+    if (settings_fault == SettingsFault::Close) {
+        errno = EIO;
+        return -1;
+    }
+    return result;
 }
 
 static void tap(Calculator& c, std::initializer_list<Key> keys) {
@@ -108,6 +129,31 @@ static void undo_preserves_memory_and_tape() {
     tap(c, {Key::AllClear, Key::D1, Key::Add, Key::D2, Key::Equals, Key::Undo, Key::Redo});
     assert(c.tape_count() == 2);
     num(c, "3", "redo does not duplicate tape");
+}
+
+static void tape_and_replay_limits() {
+    Calculator c;
+    c.scroll_tape(1);
+    assert(!c.viewing_tape() && !*c.tape_at(0) && !*c.tape_expression_at(-1));
+    tap(c, {Key::D1, Key::Add, Key::D1, Key::Equals});
+    for (int edit = 4; edit < 128; ++edit) c.press(Key::Equals);
+    assert(c.tape_count() == 20);
+    assert(std::string(c.tape_at(0)) == "107" && std::string(c.tape_at(19)) == "126");
+    assert(!*c.tape_at(20) && !*c.tape_expression_at(20));
+    c.scroll_tape(0);
+    assert(!c.viewing_tape());
+    tap(c, {Key::Undo});
+    num(c, "125", "edit 128 is undoable");
+    tap(c, {Key::Redo, Key::Equals, Key::Undo});
+    num(c, "127", "edit 129 exceeds complete replay window");
+    c.scroll_tape(1);
+    assert(c.tape_index() == 19 && std::string(c.result()) == "127");
+    c.scroll_tape(-1000);
+    assert(c.tape_index() == 0);
+    c.scroll_tape(1000);
+    assert(c.tape_index() == 19);
+    c.close_tape();
+    num(c, "127", "restore result when leaving history");
 }
 
 static void recall_preserves_tape_and_scientific_value() {
@@ -422,7 +468,8 @@ static void failed_settings_writes_preserve_saved_file() {
     const CalculatorSettings saved;
     const CalculatorSettings changed {PadLayout::Calculator, false, CalculatorSettings::Brightness::Bright};
     assert(save_calculator_settings(path, saved));
-    for (auto fault : {SettingsFault::ReadOnly, SettingsFault::Full, SettingsFault::ShortWrite}) {
+    for (auto fault : {SettingsFault::ReadOnly, SettingsFault::Full, SettingsFault::ShortWrite,
+                       SettingsFault::Sync, SettingsFault::Close}) {
         settings_fault = fault;
         const bool wrote = save_calculator_settings(path, changed);
         settings_fault = SettingsFault::None;
@@ -443,6 +490,275 @@ static void failed_settings_writes_preserve_saved_file() {
     const bool retried = save_calculator_settings(path, changed);
     settings_fault = SettingsFault::None;
     assert(retried && load_calculator_settings(path).layout == changed.layout);
+}
+
+static void settings_card_marker() {
+    Scratch scratch;
+    const auto probe = std::filesystem::absolute(scratch.folder / "settings-probe");
+    const auto marker = probe.parent_path() / "sd-folder";
+    std::filesystem::copy_file("build/calculator-test", probe);
+    const auto check = [&](const std::filesystem::path& expected) {
+        const pid_t child = fork();
+        assert(child >= 0);
+        if (child == 0) {
+            execl(probe.c_str(), probe.c_str(), "--settings-path", expected.c_str(), nullptr);
+            _exit(127);
+        }
+        int status = 0;
+        assert(waitpid(child, &status, 0) == child && WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    };
+    check({});
+    for (const auto& text : {std::string{}, std::string("sample-base"), std::string("/card/other"),
+                             std::string(4097, 'x')}) {
+        std::ofstream(marker) << text;
+        check({});
+    }
+    for (const auto* name : {"/card/sample-base", "/card/mpc-calculator"}) {
+        std::ofstream(marker) << name << '\n';
+        check(std::filesystem::path(name) / ".mpc-calculator-settings");
+    }
+}
+
+static void exhaustive_pad_input() {
+    constexpr Key expected[2][2][16] {
+        {{Key::D1,Key::D2,Key::D3,Key::D4,Key::D5,Key::D6,Key::D7,Key::D8,
+          Key::D9,Key::D0,Key::Dot,Key::Equals,Key::Add,Key::Sub,Key::Mul,Key::Div},
+         {Key::D1,Key::D2,Key::D3,Key::D4,Key::D5,Key::D6,Key::D7,Key::D8,
+          Key::D9,Key::DoubleZero,Key::Dot,Key::Equals,Key::Add,Key::Sign,Key::Sqrt,Key::Percent}},
+        {{Key::D0,Key::Dot,Key::Equals,Key::Add,Key::D1,Key::D2,Key::D3,Key::Sub,
+          Key::D4,Key::D5,Key::D6,Key::Mul,Key::D7,Key::D8,Key::D9,Key::Div},
+         {Key::DoubleZero,Key::Dot,Key::Equals,Key::Add,Key::D1,Key::D2,Key::D3,Key::Sign,
+          Key::D4,Key::D5,Key::D6,Key::Sqrt,Key::D7,Key::D8,Key::D9,Key::Percent}}
+    };
+    for (unsigned layout = 0; layout < 2; ++layout)
+        for (unsigned shifted = 0; shifted < 2; ++shifted)
+            for (unsigned index = 0; index < 16; ++index) {
+                Session session;
+                CalculatorApp app;
+                app.attach(session);
+                if (layout) {
+                    button(app, SurfaceButton::Shift);
+                    button(app, SurfaceButton::TopLeft);
+                    button(app, SurfaceButton::Plus);
+                    button(app, SurfaceButton::TopLeft);
+                    button(app, SurfaceButton::Shift, false);
+                }
+                pad(app, layout ? 10 : 5); // 6
+                pad(app, layout ? 3 : 12); // +
+                pad(app, layout ? 12 : 6); // 7
+                if (shifted) button(app, SurfaceButton::Shift);
+                pad(app, index);
+                Calculator reference;
+                tap(reference, {Key::D6, Key::Add, Key::D7, expected[layout][shifted][index]});
+                const auto actual = app.view();
+                if (actual.result != reference.result() || actual.expression != reference.expression()
+                    || actual.error != reference.error_message()) {
+                    std::fprintf(stderr, "Pad layout=%u shift=%u index=%u\n", layout, shifted, index);
+                    assert(false);
+                }
+            }
+}
+
+static void exhaustive_buttons_and_wheel() {
+    using B = SurfaceButton;
+    using P = CalculatorPage;
+    enum class Action { None, Shift, Backspace, Clear, Equals, Undo, Redo, Save, Subtract, Recall, Forget,
+                        OpenSettings, Close, ChangeLayout, CycleLayoutBack, BackPower, TurnOff };
+    constexpr unsigned count = unsigned(B::Count);
+    const auto action_table = [](P page, bool shift) {
+        std::array<Action, count> actions {};
+        const auto set = [&](B button, Action action) { actions[unsigned(button)] = action; };
+        if (page == P::History || page == P::Error) {
+            actions.fill(page == P::History ? Action::Close : Action::Clear);
+            set(B::WheelPush, page == P::History ? Action::Recall : Action::Clear);
+            set(B::NoteRepeat, page == P::History ? Action::Recall : Action::Clear);
+            if (page == P::Error) set(B::Minus, Action::Undo);
+        } else if (page == P::Settings) {
+            set(B::TopLeft, Action::Close);
+            set(B::Minus, Action::CycleLayoutBack);
+            set(B::Plus, Action::ChangeLayout);
+            set(B::WheelPush, Action::ChangeLayout);
+        } else if (page == P::Power) {
+            set(B::TopLeft, Action::Close);
+            set(B::Minus, Action::BackPower);
+            set(B::Plus, Action::ChangeLayout);
+            set(B::WheelPush, Action::TurnOff);
+            set(B::NoteRepeat, Action::TurnOff);
+        } else {
+            set(B::Shift, Action::Shift);
+            set(B::Erase, shift ? Action::Clear : Action::Backspace);
+            set(B::NoteRepeat, Action::Equals);
+            set(B::Minus, Action::Undo);
+            set(B::Plus, Action::Redo);
+            set(B::TopLeft, shift ? Action::OpenSettings : Action::Save);
+            set(B::TopMiddle, Action::Subtract);
+            set(B::TopRight, shift ? Action::Forget : Action::Recall);
+        }
+        return actions;
+    };
+    for (auto page : {P::Main, P::History, P::Settings, P::Power, P::Error})
+        for (const bool shift : {false, true}) {
+            const auto actions = action_table(page, shift);
+            for (unsigned index = 0; index < count; ++index) {
+                Session session;
+                CalculatorApp app;
+                app.attach(session);
+                if (page == P::Error) {
+                    pad(app, 8); // 9
+                    button(app, B::Shift);
+                    pad(app, 13); // negate
+                    pad(app, 14); // root
+                    if (!shift) button(app, B::Shift, false);
+                } else {
+                    pad(app, 5); button(app, B::TopLeft); // Save 6.
+                    button(app, B::Shift); button(app, B::Erase); button(app, B::Shift, false);
+                    if (page == P::History) {
+                        pad(app, 3); pad(app, 11); // 4 =
+                        pad(app, 7); pad(app, 11); // 8 =
+                    }
+                    for (int digit : {0, 1, 2}) pad(app, digit); // 123
+                    button(app, B::Minus); // 12, with Undo and Redo available.
+                    if (shift || page == P::Settings) button(app, B::Shift);
+                    if (page == P::History) control(app, SurfaceControl::Wheel, 1);
+                    if (page == P::Settings) {
+                        button(app, B::TopLeft);
+                        if (!shift) button(app, B::Shift, false);
+                    }
+                    if (page == P::Power) {
+                        app.power_pressed();
+                        control(app, SurfaceControl::Wheel, 1);
+                    }
+                }
+                const auto before = app.view();
+                assert(before.page == (page == P::Main && shift ? P::Shift : page));
+                const auto key = B(index);
+                button(app, key);
+                const auto after = app.view();
+                const P normal = shift || key == B::Shift ? P::Shift : P::Main;
+                const auto action = actions[index];
+                switch (action) {
+                case Action::None:
+                    assert(after.page == before.page && after.result == before.result
+                        && after.saved == before.saved && after.settings.layout == before.settings.layout
+                        && after.power_row == before.power_row);
+                    break;
+                case Action::Shift: assert(after.page == P::Shift && after.result == "12"); break;
+                case Action::Backspace: assert(after.result == "1"); break;
+                case Action::Clear:
+                    assert(after.page == normal && after.result == "0" && after.error.empty()); break;
+                case Action::Equals: assert(after.result == "12" && !after.expression.empty()); break;
+                case Action::Undo:
+                    assert(after.page == normal && after.result == (page == P::Error ? "-9" : "1"));
+                    break;
+                case Action::Redo: assert(after.result == "123"); break;
+                case Action::Save: assert(after.saved == "18"); break;
+                case Action::Subtract: assert(after.saved == "-6"); break;
+                case Action::Recall: assert(after.result == (page == P::History ? "8" : "6")); break;
+                case Action::Forget: assert(after.saved.empty()); break;
+                case Action::OpenSettings: assert(after.page == P::Settings); break;
+                case Action::Close: assert(after.page == normal && after.result == "12"); break;
+                case Action::ChangeLayout:
+                    if (page == P::Power) assert(after.power_row == 2);
+                    else assert(after.settings.layout == PadLayout::Calculator);
+                    break;
+                case Action::CycleLayoutBack: assert(after.settings.layout == PadLayout::Calculator); break;
+                case Action::BackPower: assert(after.power_row == 0); break;
+                case Action::TurnOff: assert(app.exit_action() == CalculatorExit::TurnOff); break;
+                }
+                assert(app.finished() == (action == Action::TurnOff));
+                if (page == P::History && key == B::WheelPush) {
+                    for (int step : {1,-1,1}) {
+                        control(app, SurfaceControl::Wheel, step);
+                        assert(app.view().page == P::History);
+                    }
+                    assert(app.view().history_index == 1);
+                    control(app, SurfaceControl::Wheel, -1);
+                    assert(app.view().history_index == 0);
+                }
+            }
+        }
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    for (unsigned raw = 0; raw < 128; ++raw) {
+        control(app, SurfaceControl::K1, 0, uint8_t(raw));
+        assert(app.view().decimals == int(raw / 16) - 1);
+    }
+    for (int delta : {-1, 1}) {
+        control(app, SurfaceControl::Wheel, delta);
+        assert(app.view().page == P::Main);
+    }
+    pad(app, 0); pad(app, 15); pad(app, 9); pad(app, 11); // 1 ÷ 0 =
+    for (int delta : {-1, 1}) {
+        control(app, SurfaceControl::Wheel, delta);
+        assert(app.view().page == P::Error);
+    }
+    button(app, B::Shift); button(app, B::TopLeft); button(app, B::Shift, false);
+    for (auto page : {P::Settings, P::Power}) {
+        if (page == P::Power) app.power_pressed();
+        for (int delta : {1, -1}) {
+            control(app, SurfaceControl::Wheel, delta);
+            const auto view = app.view();
+            assert(view.page == page);
+            assert((page == P::Settings ? view.settings_row : view.power_row) == (delta > 0));
+        }
+    }
+}
+
+static void golden_edge_screens(const std::filesystem::path& directory) {
+    const auto face = calculator_typeface();
+    const auto capture = [&](const char* suffix, const Calculator& model,
+                             CalculatorPage page = CalculatorPage::Main,
+                             PadLayout layout = PadLayout::Mpc) {
+        CalculatorView view;
+        view.page = page;
+        view.settings.layout = layout;
+        view.result = model.result();
+        view.saved = model.saved_number();
+        view.error = model.error_message();
+        view.expression = model.expression();
+        view.decimals = model.decimals();
+        view.history_count = model.tape_count();
+        juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
+        {
+            juce::Graphics graphics(image);
+            draw_calculator_page(graphics, face, view);
+        }
+        save_png(image, (directory / (std::string("preview-calc-") + suffix + ".png")).string());
+    };
+    Calculator model;
+    capture("empty-history", model);
+    type_number(model, "1234567890123456");
+    capture("grouped", model);
+    model.press(Key::AllClear);
+    type_number(model, "12.5");
+    model.press(Key::Sign);
+    capture("negative", model);
+    capture("calculator-shift", model, CalculatorPage::Shift, PadLayout::Calculator);
+    model.press(Key::AllClear);
+    type_number(model, "1000000000000000");
+    model.press(Key::Mul);
+    type_number(model, "100000");
+    model.press(Key::Equals);
+    capture("scientific", model);
+    model.press(Key::AllClear);
+    type_number(model, "9.995");
+    model.set_decimals(2);
+    capture("rounding", model);
+    model.press(Key::AllClear);
+    model.set_decimals(-1);
+    type_number(model, "42");
+    capture("memory-empty", model);
+    model.press(Key::MemPlus);
+    capture("memory-set", model);
+    tap(model, {Key::Sign, Key::Sqrt});
+    assert(model.error());
+    capture("error-root", model, CalculatorPage::Error);
+    model.press(Key::AllClear);
+    type_number(model, "1000000000000000");
+    for (int i = 0; i < 11 && !model.error(); ++i) tap(model, {Key::Mul, Key::Equals});
+    assert(model.error());
+    capture("error-overflow", model, CalculatorPage::Error);
 }
 
 static void history_selection_reuses_or_closes() {
@@ -530,9 +846,16 @@ fi
 }
 
 int main(int argc, char** argv) {
+    if (argc == 3 && std::strcmp(argv[1], "--settings-path") == 0)
+        return calculator_settings_path() == argv[2] ? 0 : 1;
+    if (argc == 3 && std::strcmp(argv[1], "--golden-edge") == 0) {
+        golden_edge_screens(argv[2]);
+        return 0;
+    }
     const std::pair<const char*, void (*)()> regressions[] = {
         {"undo_window", undo_does_not_replay_a_truncated_log},
         {"undo_memory_tape", undo_preserves_memory_and_tape},
+        {"history_limits", tape_and_replay_limits},
         {"recall_scientific", recall_preserves_tape_and_scientific_value},
         {"digit_cap", digit_limit_is_owned_by_engine},
         {"shift_atomic", shift_is_atomic},
@@ -547,6 +870,9 @@ int main(int argc, char** argv) {
         {"settings_persistence", settings_edit_and_round_trip},
         {"settings_malformed", malformed_settings_use_defaults},
         {"settings_write_failures", failed_settings_writes_preserve_saved_file},
+        {"settings_card_marker", settings_card_marker},
+        {"all_pad_input", exhaustive_pad_input},
+        {"all_button_wheel_input", exhaustive_buttons_and_wheel},
         {"error_keys_start_fresh", error_keys_start_fresh_and_preserve_memory},
         {"history_selection", history_selection_reuses_or_closes},
         {"power_menu_systemctl", power_menu_actions_and_mock_systemctl},
