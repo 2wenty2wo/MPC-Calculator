@@ -352,16 +352,23 @@ static void erase_after_equals_clears_result_like_ce() {
     Calculator saved;
     tap(saved, {Key::D2, Key::Add, Key::D3, Key::Equals, Key::MemPlus});
     assert(saved.has_memory() && saved.tape_count() == 1);
-    // M+ leaves the result with an empty equation, so Erase acts like CE.
     assert(std::string(saved.expression()).empty());
     saved.press(Key::Backspace);
-    num(saved, "0", "Erase with empty equation clears result");
-    assert(saved.has_memory() && saved.tape_count() == 1);
+    num(saved, "5", "Erase after Save keeps the result");
+    tap(saved, {Key::D2, Key::Add, Key::D3, Key::Equals, Key::Backspace, Key::Backspace});
+    num(saved, "0", "second Erase after equals clears a result with saved memory");
+    assert(saved.has_memory() && saved.tape_count() == 2);
     saved.press(Key::MemRecall);
     num(saved, "5", "memory survives Erase-to-zero");
     saved.press(Key::AllClear);
     num(saved, "0", "AC still clears");
-    assert(saved.has_memory() && saved.tape_count() == 1);
+    assert(saved.has_memory() && saved.tape_count() == 2);
+
+    Calculator recalled;
+    type_number(recalled, "12345");
+    tap(recalled, {Key::MemPlus, Key::AllClear, Key::MemRecall, Key::Backspace});
+    assert(std::string(recalled.result()) == "12,345");
+    assert(std::string(recalled.expression()).empty());
 
     Calculator bare;
     tap(bare, {Key::D8, Key::Equals});

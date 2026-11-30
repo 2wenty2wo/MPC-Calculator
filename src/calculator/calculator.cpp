@@ -144,10 +144,13 @@ struct Calculator::Impl {
     using Value = CalcEngine::Rational;
     using Memory = std::vector<Value>;
 
+    enum class EraseStage { Normal, Equation, Result };
+
     struct Engine {
         ResourceProvider resources;
         Display display;
         CalculatorManager manager {&display, &resources};
+        EraseStage erase_stage = EraseStage::Normal;
         Engine() { manager.SetStandardMode(); }
     };
     struct Edit {
@@ -169,6 +172,7 @@ struct Calculator::Impl {
 
     void apply(const Edit& edit) {
         auto& manager = engine->manager;
+        const auto erase_stage = std::exchange(engine->erase_stage, EraseStage::Normal);
         if (edit.tape_recall) {
             manager.SendCommand(Command::CommandCLEAR);
             manager.RecallValue(*edit.tape_recall);
@@ -191,26 +195,21 @@ struct Calculator::Impl {
             if (!manager.MemoryValues().empty()) manager.MemorizedNumberLoad(0);
             break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
-        case Key::Backspace: {
-            // Digit BACK only works while recording a non-empty entry. After a
-            // binary '=', BACK clears the equation but leaves the result; a
-            // further Erase with nothing left to delete follows with CE. Bare
-            // "n =" leaves an equation BACK cannot clear, so clear its display here.
-            const bool can_delete_digit = manager.IsEngineRecording() && !manager.IsInputEmpty();
-            const auto expression_before = engine->display.expression;
-            const auto primary_before = engine->display.primary;
+        case Key::Backspace:
             manager.SendCommand(Command::CommandBACK);
-            if (!can_delete_digit) {
-                const bool unchanged = engine->display.expression == expression_before
-                                    && engine->display.primary == primary_before;
-                if (unchanged && !expression_before.empty() && expression_before.back() == L'=')
-                    engine->display.expression.clear();
-                else if (expression_before.empty() || unchanged)
-                    manager.SendCommand(Command::CommandCENTR);
+            if (erase_stage == EraseStage::Equation) {
+                // BACK can leave the equation visible after a bare equals.
+                engine->display.expression.clear();
+                engine->erase_stage = EraseStage::Result;
+            } else if (erase_stage == EraseStage::Result) {
+                manager.SendCommand(Command::CommandCENTR);
             }
             break;
-        }
-        default: manager.SendCommand(to_command(edit.key)); break;
+        default:
+            manager.SendCommand(to_command(edit.key));
+            if (edit.key == Key::Equals && !engine->display.is_error)
+                engine->erase_stage = EraseStage::Equation;
+            break;
         }
     }
 
@@ -244,6 +243,7 @@ struct Calculator::Impl {
 
     void clear() {
         engine->manager.SendCommand(Command::CommandCLEAR);
+        engine->erase_stage = EraseStage::Normal;
         memory_at_clear = engine->manager.MemoryValues();
         edits.clear();
         redo.clear();
