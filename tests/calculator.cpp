@@ -414,6 +414,118 @@ static int32_t click_sample(CalculatorApp& app) {
     return output[0];
 }
 
+static int mpc_pad(Key key) {
+    for (unsigned i = 0; i < 16; ++i)
+        if (calculator_pad_key(PadLayout::Mpc, i) == key) return int(i);
+    return -1;
+}
+
+static void type_app(CalculatorApp& app, const char* digits) {
+    for (const char* p = digits; *p; ++p) {
+        if (*p >= '0' && *p <= '9') pad(app, mpc_pad(Key(unsigned(Key::D0) + (*p - '0'))));
+        else if (*p == '.') pad(app, mpc_pad(Key::Dot));
+    }
+}
+
+static void press_equals(CalculatorApp& app) {
+    pad(app, mpc_pad(Key::Equals));
+}
+
+static unsigned audible_frames(CalculatorApp& app, unsigned max_blocks = 400) {
+    AudioBlock input {}, output {};
+    unsigned frames = 0;
+    bool heard = false;
+    for (unsigned block = 0; block < max_blocks; ++block) {
+        app.render(input, output);
+        unsigned hit = 0;
+        for (unsigned frame = 0; frame < audio_frames; ++frame)
+            if (output[2 * frame] != 0) ++hit;
+        if (hit) {
+            heard = true;
+            frames += hit;
+        } else if (heard) {
+            break;
+        }
+    }
+    return frames;
+}
+
+static void drain_audio(CalculatorApp& app) {
+    AudioBlock input {}, output {};
+    for (unsigned block = 0; block < 400; ++block) {
+        app.render(input, output);
+        bool any = false;
+        for (unsigned frame = 0; frame < audio_frames; ++frame)
+            any = any || output[2 * frame] != 0;
+        if (!any && block > 2) break;
+    }
+}
+
+static void drum_machine_easter_eggs() {
+    Session session;
+    auto expect_egg = [&](const char* digits, unsigned lo, unsigned hi) {
+        CalculatorApp app;
+        app.attach(session);
+        type_app(app, digits);
+        press_equals(app);
+        assert(app.view().result == digits);
+        const unsigned frames = audible_frames(app);
+        assert(frames >= lo && frames <= hi);
+    };
+    expect_egg("808", audio_rate * 300 / 1000, audio_rate * 500 / 1000);
+    expect_egg("909", audio_rate * 50 / 1000, audio_rate * 120 / 1000);
+    expect_egg("303", audio_rate * 180 / 1000, audio_rate * 320 / 1000);
+
+    for (const char* digits : {"8080", "80.8"}) {
+        CalculatorApp app;
+        app.attach(session);
+        type_app(app, digits);
+        press_equals(app);
+        assert(audible_frames(app) < audio_rate * 40 / 1000); // click only (~12 ms)
+    }
+
+    CalculatorApp negative;
+    negative.attach(session);
+    type_app(negative, "0");
+    pad(negative, mpc_pad(Key::Sub));
+    type_app(negative, "808");
+    press_equals(negative);
+    assert(negative.view().result == "-808");
+    assert(audible_frames(negative) < audio_rate * 40 / 1000);
+
+    CalculatorApp typed;
+    typed.attach(session);
+    type_app(typed, "808");
+    assert(typed.view().result == "808");
+    drain_audio(typed);
+    AudioBlock input {}, output {};
+    typed.render(input, output);
+    assert(output[0] == 0);
+
+    CalculatorApp history;
+    history.attach(session);
+    type_app(history, "808");
+    press_equals(history);
+    drain_audio(history);
+    control(history, SurfaceControl::Wheel, 1);
+    button(history, SurfaceButton::WheelPush);
+    assert(history.view().result == "808");
+    assert(audible_frames(history) >= audio_rate * 300 / 1000);
+
+    CalculatorApp muted;
+    muted.attach(session);
+    button(muted, SurfaceButton::Shift);
+    button(muted, SurfaceButton::TopLeft);
+    button(muted, SurfaceButton::Shift, false);
+    control(muted, SurfaceControl::K2, 0, 0); // click off
+    assert(!muted.view().settings.click);
+    button(muted, SurfaceButton::TopLeft); // back
+    type_app(muted, "808");
+    press_equals(muted);
+    assert(muted.view().result == "808");
+    assert(audible_frames(muted) == 0);
+}
+
 static void main_volume_scales_the_click() {
     Session session;
     CalculatorApp app;
@@ -449,6 +561,7 @@ static void main_volume_scales_the_click() {
     sync.syncing = true;
     synced.surface(sync);
     assert(click_sample(synced) == 0);
+
 }
 
 struct Scratch {
@@ -1115,6 +1228,7 @@ int main(int argc, char** argv) {
         {"shift_prompt", shift_release_survives_a_remote_prompt},
         {"click_continuity", click_does_not_repeat_its_waveform_at_block_boundary},
         {"main_volume_click", main_volume_scales_the_click},
+        {"drum_machine_eggs", drum_machine_easter_eggs},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},

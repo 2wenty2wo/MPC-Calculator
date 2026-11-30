@@ -5,6 +5,7 @@
 #include "surface/led_colours.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
 extern "C" {
@@ -46,11 +47,29 @@ void CalculatorApp::click() {
     if (settings.click) clicks.fetch_add(1, std::memory_order_relaxed);
 }
 
+void CalculatorApp::maybe_drum_egg() {
+    if (!settings.click) return;
+    const char* result = calc.result();
+    const unsigned which = std::strcmp(result, "808") == 0 ? 1
+                         : std::strcmp(result, "909") == 0 ? 2
+                         : std::strcmp(result, "303") == 0 ? 3 : 0;
+    if (which) egg.store(which, std::memory_order_relaxed);
+}
+
 void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
     constexpr unsigned duration = (audio_rate * 12 + 999) / 1000;
     constexpr double phase_step = 2.0 * 3.141592653589793 * 1800.0 / audio_rate;
+    constexpr float tau = 6.283185307179586f;
     const float level = gain.load(std::memory_order_relaxed);
     if (clicks.exchange(0, std::memory_order_relaxed)) click_remaining = duration;
+    if (const unsigned req = egg.exchange(0, std::memory_order_relaxed)) {
+        egg_kind = req;
+        egg_duration = egg_kind == 1 ? (audio_rate * 400 + 999) / 1000
+                     : egg_kind == 2 ? (audio_rate * 80 + 999) / 1000
+                                     : (audio_rate * 250 + 999) / 1000;
+        egg_remaining = egg_duration;
+        egg_phase = egg_filt = egg_filt2 = 0;
+    }
     for (unsigned frame = 0; frame < audio_frames; ++frame) {
         float sample = 0;
         if (click_remaining) {
@@ -59,6 +78,30 @@ void CalculatorApp::render(const AudioBlock&, AudioBlock& output) {
             const float envelope = float(click_remaining) / duration;
             sample = (0.6f * noise + 0.4f * float(std::sin(phase_step * age))) * envelope * envelope * 0.15f;
             --click_remaining;
+        }
+        if (egg_remaining) {
+            const unsigned age = egg_duration - egg_remaining;
+            const float tn = float(age) / float(egg_duration);
+            float tone = 0;
+            if (egg_kind == 1) {
+                egg_phase += (150.0f - 100.0f * tn) / float(audio_rate);
+                if (egg_phase >= 1.0f) egg_phase -= 1.0f;
+                tone = std::sin(tau * egg_phase) * std::exp(-tn * 4.5f) * 0.45f;
+            } else if (egg_kind == 2) {
+                const float noise = float((age * 1103515245u + 12345u) & 0xffffu) / 32768.0f - 1.0f;
+                egg_filt += 0.35f * (noise - egg_filt);
+                tone = (noise - egg_filt) * std::exp(-tn * 18.0f) * 0.35f;
+            } else {
+                egg_phase += (110.0f + 40.0f * (1.0f - tn)) / float(audio_rate);
+                if (egg_phase >= 1.0f) egg_phase -= 1.0f;
+                const float saw = egg_phase * 2.0f - 1.0f;
+                const float cutoff = 0.08f + 0.55f * std::exp(-tn * 10.0f);
+                egg_filt += cutoff * (saw - egg_filt + 0.85f * (egg_filt - egg_filt2));
+                egg_filt2 += cutoff * (egg_filt - egg_filt2);
+                tone = egg_filt2 * std::exp(-tn * 3.5f) * 0.3f;
+            }
+            sample += tone;
+            --egg_remaining;
         }
         sample *= level;
         output[2 * frame] = output[2 * frame + 1] = int32_t(std::clamp(sample, -0.9f, 0.9f) * full_scale);
@@ -73,8 +116,10 @@ void CalculatorApp::handle_pad(unsigned pad) {
         return;
     }
     if (menu != CalculatorPage::Main || finished()) return;
-    calc.press(shift_held.load(std::memory_order_relaxed) ? shifted_calculator_key(key) : key);
+    const auto pressed = shift_held.load(std::memory_order_relaxed) ? shifted_calculator_key(key) : key;
+    calc.press(pressed);
     click();
+    if (pressed == K::Equals) maybe_drum_egg();
 }
 
 void CalculatorApp::change_setting(int value, bool absolute, int row) {
@@ -120,9 +165,14 @@ void CalculatorApp::handle_button(SurfaceButton button) {
     }
 
     if (calc.viewing_tape()) {
-        if (button == SurfaceButton::WheelPush || button == SurfaceButton::NoteRepeat) calc.press(K::Equals);
-        else calc.close_tape();
-        click();
+        if (button == SurfaceButton::WheelPush || button == SurfaceButton::NoteRepeat) {
+            calc.press(K::Equals);
+            click();
+            maybe_drum_egg();
+        } else {
+            calc.close_tape();
+            click();
+        }
         return;
     }
     const bool shifted = shift_held.load(std::memory_order_relaxed);
@@ -135,6 +185,7 @@ void CalculatorApp::handle_button(SurfaceButton button) {
     if (auto key = button_key(button, shifted)) {
         calc.press(*key);
         click();
+        if (*key == K::Equals) maybe_drum_egg();
     } else if (calc.error()) {
         calc.press(K::Backspace);
         click();

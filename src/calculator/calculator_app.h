@@ -47,6 +47,7 @@ private:
     void choose_power(int row);
     bool consume_splash_input(bool pressed);
     void click();
+    void maybe_drum_egg();
 
     Calculator calc;
     std::mutex calc_lock;
@@ -63,7 +64,10 @@ private:
     bool settings_dirty = false;
     std::atomic<unsigned> clicks {0}; // MIDI posts; audio consumes.
     std::atomic<float> gain {1};      // Main volume (CC 19), audio reads.
+    std::atomic<unsigned> egg {0};    // 1=808 kick, 2=909 hat, 3=303 acid.
     unsigned click_remaining = 0;     // Audio thread only.
+    unsigned egg_kind = 0, egg_remaining = 0, egg_duration = 0;
+    float egg_phase = 0, egg_filt = 0, egg_filt2 = 0;
     Clock::time_point splash_until = Clock::time_point::min(); // Locked. Max awaits the first frame.
     const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.
     juce::Typeface::Ptr font;
