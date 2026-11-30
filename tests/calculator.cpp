@@ -333,6 +333,37 @@ static void keys_are_safe_across_engine_modes() {
     num(c, "5", "backspace after equals leaves a computed result");
 }
 
+static void erase_after_equals_clears_result_like_ce() {
+    Calculator c;
+    tap(c, {Key::D1, Key::D2, Key::D5, Key::D0, Key::Add});
+    type_number(c, "375.5");
+    c.press(Key::Equals);
+    num(c, "1625.5", "1,250 + 375.5 =");
+    assert(c.tape_count() == 1);
+    assert(!std::string(c.expression()).empty());
+    c.press(Key::Backspace);
+    num(c, "1625.5", "first Erase after = clears equation only");
+    assert(std::string(c.expression()).empty());
+    assert(c.tape_count() == 1);
+    c.press(Key::Backspace);
+    num(c, "0", "second Erase clears result like CE");
+    assert(c.tape_count() == 1);
+
+    Calculator saved;
+    tap(saved, {Key::D2, Key::Add, Key::D3, Key::Equals, Key::MemPlus});
+    assert(saved.has_memory() && saved.tape_count() == 1);
+    // M+ leaves the result with an empty equation, so Erase acts like CE.
+    assert(std::string(saved.expression()).empty());
+    saved.press(Key::Backspace);
+    num(saved, "0", "Erase with empty equation clears result");
+    assert(saved.has_memory() && saved.tape_count() == 1);
+    saved.press(Key::MemRecall);
+    num(saved, "5", "memory survives Erase-to-zero");
+    saved.press(Key::AllClear);
+    num(saved, "0", "AC still clears");
+    assert(saved.has_memory() && saved.tape_count() == 1);
+}
+
 static void button(CalculatorApp& app, SurfaceButton key, bool pressed = true) {
     SurfaceEvent event {};
     event.input = {SurfaceInput::Kind::Button, uint8_t(key), pressed};
@@ -938,6 +969,7 @@ int main(int argc, char** argv) {
         {"engine_errors", engine_error_messages_and_recovery},
         {"empty_memory", empty_memory_recall},
         {"keys_in_engine_modes", keys_are_safe_across_engine_modes},
+        {"erase_after_equals", erase_after_equals_clears_result_like_ce},
         {"pad_layouts_and_shift_labels", both_pad_layouts_and_shift_labels},
         {"settings_persistence", settings_edit_and_round_trip},
         {"settings_malformed", malformed_settings_use_defaults},

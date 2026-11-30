@@ -14,7 +14,7 @@ dismiss it. The first press only dismisses the splash.
 | Control | Calculator key |
 | --- | --- |
 | Pads 1–4 / 5–8 / 9–12 / 13–16 | `1 2 3 4` / `5 6 7 8` / `9 0 . =` / `+ − × ÷` |
-| Erase / Shift+Erase | Delete / AC |
+| Erase / Shift+Erase | Delete / AC. After `=`, the first Erase clears the equation; a second Erase clears the result to 0 (like CE). Memory and history stay. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. Shift changes the outside buttons to Settings and Forget. |
 | Hold Shift | See Sign, Root, Percent and 00 on the active pad layout. |

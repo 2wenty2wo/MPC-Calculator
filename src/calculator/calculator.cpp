@@ -191,6 +191,23 @@ struct Calculator::Impl {
             if (!manager.MemoryValues().empty()) manager.MemorizedNumberLoad(0);
             break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
+        case Key::Backspace: {
+            // Digit BACK only works while recording a non-empty entry. After a
+            // binary '=', BACK clears the equation but leaves the result; a
+            // further Erase with nothing left to delete follows with CE. Bare
+            // "n =" leaves an equation BACK cannot clear — CE on that no-op.
+            const bool can_delete_digit = manager.IsEngineRecording() && !manager.IsInputEmpty();
+            const auto expression_before = engine->display.expression;
+            const auto primary_before = engine->display.primary;
+            manager.SendCommand(Command::CommandBACK);
+            if (!can_delete_digit) {
+                const bool unchanged = engine->display.expression == expression_before
+                                    && engine->display.primary == primary_before;
+                if (expression_before.empty() || unchanged)
+                    manager.SendCommand(Command::CommandCENTR);
+            }
+            break;
+        }
         default: manager.SendCommand(to_command(edit.key)); break;
         }
     }
