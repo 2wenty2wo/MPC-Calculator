@@ -140,6 +140,8 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           files: build/coverage-decisions.xml
+          disable_search: true
+          plugins: noop
           token: ${{ secrets.CODECOV_TOKEN }}
           flags: calculator
           fail_ci_if_error: false
