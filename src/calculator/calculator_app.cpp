@@ -37,41 +37,108 @@ std::optional<K> button_key(SurfaceButton button, bool shifted) {
     }
 }
 
-bool sampler_popup_copy(SurfaceButton button, const char* result, std::string& title, std::string& body) {
-    switch (button) {
-    case SurfaceButton::Chop:
-        title = "Chop"; body = "To chop a number, press ÷."; return true;
-    case SurfaceButton::Mute:
-        title = "Mute"; body = "Muting maths is not supported."; return true;
-    case SurfaceButton::Loop:
-        title = "Loop"; body = "Loop off. Arithmetic must terminate."; return true;
-    case SurfaceButton::SixteenLevels:
-        title = "16 Levels"; body = "Only one level: correct."; return true;
-    case SurfaceButton::Play:
-        title = "Play"; body = "Nothing to play. Press = instead."; return true;
-    case SurfaceButton::Stop:
-        title = "Stop"; body = "Already stopped."; return true;
-    case SurfaceButton::SampleRecord:
-        title = "Sample Record"; body = "Recording off. Your sums stay private."; return true;
-    case SurfaceButton::SeqRecord:
-        title = "Seq Record"; body = "Sequence recorded. See History."; return true;
-    case SurfaceButton::Seq:
-        title = "SEQ"; body = "Sequence of operations: left to right."; return true;
-    case SurfaceButton::Sample:
-        title = "Sample"; body = "Sample size: 1."; return true;
-    case SurfaceButton::SampleSelect:
-        title = "Sample Select"; body = "Selected: the answer."; return true;
-    case SurfaceButton::PadBank:
-        title = "Pad Bank"; body = std::string("Pad Bank balance: ") + result; return true;
-    case SurfaceButton::PadFx:
-        title = "Pad FX"; body = "No effects. Results are dry."; return true;
-    case SurfaceButton::KnobFx:
-        title = "Knob FX"; body = "Knob FX: K1 sets decimals."; return true;
-    case SurfaceButton::TapTempo:
-        title = "Tap Tempo"; body = "Tempo has no effect on arithmetic."; return true;
-    default:
-        return false;
-    }
+struct SamplerPopupCopy {
+    SurfaceButton button;
+    const char* title;
+    const char* lines[4];
+};
+
+const SamplerPopupCopy* sampler_popup_copy(SurfaceButton button) {
+    static constexpr SamplerPopupCopy copies[] = {
+        {SurfaceButton::Chop, "Chop", {
+            "To chop a number, press ÷.",
+            "Chop? Never heard of it. Press ÷.",
+            "I don't chop anymore. I divide.",
+            "Calculators don't chop. Use ÷. Please.",
+        }},
+        {SurfaceButton::Mute, "Mute", {
+            "Muting maths is not supported.",
+            "That click? Normal calculator noise.",
+            "I only click. I don't boom. Not anymore.",
+            "Can't mute the click. Calculators click.",
+        }},
+        {SurfaceButton::Loop, "Loop", {
+            "Loop off. Arithmetic must terminate.",
+            "Loop? I only know repeating decimals.",
+            "I don't do loops anymore. I'm reformed.",
+            "No looping. Calculators finish things.",
+        }},
+        {SurfaceButton::SixteenLevels, "16 Levels", {
+            "Only one level: correct.",
+            "16 pitches? I only know 10 digits.",
+            "Play 7 in 16 pitches? No. 7 is 7.",
+            "No keyboard mode. Your 2 stays in tune.",
+        }},
+        {SurfaceButton::Play, "Play", {
+            "Nothing to play. Press = instead.",
+            "Nice try. I'm not a drum machine.",
+            "Shh. People think I'm a calculator.",
+            "I don't play anymore. I calculate.",
+        }},
+        {SurfaceButton::Stop, "Stop", {
+            "Already stopped.",
+            "Stop asking. I'm a calculator.",
+            "I stopped making beats. Mostly.",
+            "Already stopped. Don't tell anyone.",
+        }},
+        {SurfaceButton::SampleRecord, "Sample Record", {
+            "Recording off. Your sums stay private.",
+            "Mic? What mic? I'm a calculator.",
+            "Who said anything about sampling?",
+            "I'm not recording. Calculators can't.",
+        }},
+        {SurfaceButton::SeqRecord, "Seq Record", {
+            "Sequence recorded. See History.",
+            "Fine. I'll record your maths. Only maths.",
+            "Recording what? Sums. Only sums.",
+            "Saved to History. Like calculators do.",
+        }},
+        {SurfaceButton::Seq, "SEQ", {
+            "Sequence of operations: left to right.",
+            "What sequence? I just add things.",
+            "Song mode? I don't know any songs.",
+            "Sequences? 1, 2, 3 is plenty for me.",
+        }},
+        {SurfaceButton::Sample, "Sample", {
+            "Sample size: 1.",
+            "I've never sampled. I swear on π.",
+            "Sample? Is that a type of number?",
+            "I'm a calculator. I don't do samples.",
+        }},
+        {SurfaceButton::SampleSelect, "Sample Select", {
+            "Selected: the answer.",
+            "Select a sample? No. Select a sum.",
+            "There are no samples here. Move along.",
+            "Pick a number. Not a sample. A number.",
+        }},
+        {SurfaceButton::PadBank, "Pad Bank", {
+            "Pad Bank balance: ",
+            "Pad Bank? It's a bank. For money.",
+            "Banks hold money, not pads. Obviously.",
+            "Bank B? Never heard of it.",
+        }},
+        {SurfaceButton::PadFx, "Pad FX", {
+            "No effects. Results are dry.",
+            "Effects? On a calculator? Don't be silly.",
+            "No effects. Just a little reverb. Kidding.",
+            "I don't do FX. I do arithmetic.",
+        }},
+        {SurfaceButton::KnobFx, "Knob FX", {
+            "Knob FX: K1 sets decimals.",
+            "These knobs are for decimals. Honest.",
+            "K1 sets decimals. That's all knobs do.",
+            "K1 sets decimals. The rest? Decoration.",
+        }},
+        {SurfaceButton::TapTempo, "Tap Tempo", {
+            "Tempo has no effect on arithmetic.",
+            "Stop tapping. You'll blow my cover.",
+            "Tempo? I don't know what that is.",
+            "I don't keep time. Just numbers.",
+        }},
+    };
+    for (const auto& copy : copies)
+        if (copy.button == button) return &copy;
+    return nullptr;
 }
 } // namespace
 
@@ -271,10 +338,13 @@ void CalculatorApp::dismiss_popup() {
 
 bool CalculatorApp::show_sampler_popup(SurfaceButton button) {
     if (menu != CalculatorPage::Main || calc.viewing_tape() || calc.error()) return false;
-    std::string title, body;
-    if (!sampler_popup_copy(button, calc.result(), title, body)) return false;
-    popup_title = std::move(title);
-    popup_body = std::move(body);
+    const auto* copy = sampler_popup_copy(button);
+    if (!copy) return false;
+    auto& line = sampler_popup_lines[size_t(button)];
+    popup_title = copy->title;
+    popup_body = copy->lines[line];
+    if (button == SurfaceButton::PadBank && line == 0) popup_body += calc.result();
+    line = (line + 1) % std::size(copy->lines);
     popup_until = Clock::now() + std::chrono::milliseconds(2000);
     return true;
 }
