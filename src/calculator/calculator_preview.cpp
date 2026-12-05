@@ -53,6 +53,8 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-power"), view, face);
     CalculatorView scientific;
     scientific.scientific = true;
+    scientific.result = "0";
+    capture(variant("-sci-empty"), scientific, face);
     scientific.expression = "sin( 30 )";
     scientific.result = "0.5";
     capture(variant("-sci"), scientific, face);

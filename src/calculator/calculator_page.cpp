@@ -277,6 +277,9 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     } else {
         box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
         label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);
+        if (view.scientific && view.expression.empty() && !error)
+            label(g, face, "Hold Shift: sin cos tan log π ( )", 23, 82, 274, 33, 13, grey,
+                  juce::Justification::centredLeft, 9);
         box(g, 14, 117, 292, 74, error ? error_fill : charcoal, error ? crimson : amber);
         if (error) {
             label(g, face, view.error, 23, 123, 274, 42, 23, crimson, juce::Justification::centredRight, 12);
