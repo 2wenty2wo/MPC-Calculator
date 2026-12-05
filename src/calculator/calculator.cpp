@@ -395,7 +395,7 @@ void Calculator::apply_decimals_display() {
 void Calculator::press(Key key) {
     using K = Key;
     auto& state = *impl_;
-    if (key >= K::Sin && !state.scientific) return;
+    if (key >= K::VariableX || (key >= K::Sin && !state.scientific)) return;
     if (viewing_tape_ && key != K::Equals) {
         close_tape();
         return;

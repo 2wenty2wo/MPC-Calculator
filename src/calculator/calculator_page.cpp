@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 
 extern "C" {
 extern const unsigned char calculator_font_start[] __attribute__((weak));
@@ -82,16 +83,16 @@ void key_label(juce::Graphics& g, const juce::Typeface::Ptr& face, K key, int x,
 }
 
 void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
-              int row_h = 22, int box_h = 19, float font = 16, bool scientific = false) {
+              int row_h = 22, int box_h = 19, float font = 16, PadMode mode = PadMode::Standard) {
     constexpr int pad_w = 70;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const unsigned pad = unsigned((3 - row) * 4 + column);
-            const auto key = calculator_pad_key(layout, pad);
-            const auto shown = shift ? shifted_pad_key(layout, pad, scientific) : key;
+            const auto key = mode_pad_key(layout, pad, mode);
+            const auto shown = shift ? shifted_pad_key(layout, pad, mode) : key;
             const bool modified = shown != key;
             const bool accent = key >= K::Equals;
-            const auto normal_fill = key == K::Equals ? orange : accent ? yellow : interior;
+            const auto normal_fill = key == K::Equals || key == K::VariableX ? orange : accent ? yellow : interior;
             const auto normal_ink = accent ? black : white;
             const auto normal_outline = accent ? normal_fill : track;
             const int x = 14 + column * 74;
@@ -258,12 +259,72 @@ void history_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calc
         g.fillRect(311, 80 + view.history_index * 96 / std::max(1, view.history_count - 1), 4, 12);
     }
 }
+// y = formula on top, the plot in the middle, the trace or the knob help underneath.
+void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    label(g, face, "y =", 12, 6, 34, 26, 16, violet);
+    if (view.graph_formula.empty())
+        label(g, face, "Type with x · Hold Shift: sin cos ( )", 48, 6, 262, 26, 13, popup_outline,
+              juce::Justification::centredLeft, 9);
+    else
+        label(g, face, view.graph_formula, 48, 6, 262, 26, 16, view.graph_valid ? yellow : grey,
+              juce::Justification::centredLeft, 9);
+
+    constexpr int left = graph_left, top = graph_top, w = graph_columns, h = graph_rows;
+    const auto& window = view.graph_window;
+    const double half_y = window.half_x * h / w;
+    const auto px = [&](double x) { return left + (x - window.x_center + window.half_x) / (2 * window.half_x) * (w - 1); };
+    const auto py = [&](double y) { return top + (h - 1) * (0.5 - (y - window.y_center) / (2 * half_y)); };
+    box(g, left - 1, top - 1, w + 2, h + 2, black, track);
+    g.saveState();
+    g.reduceClipRegion(left, top, w, h);
+    g.setColour(border);
+    g.drawHorizontalLine(int(std::lround(py(0))), float(left), float(left + w));
+    g.drawVerticalLine(int(std::lround(px(0))), float(top), float(top + h));
+    // A gap (NaN) or a jump taller than the screen (tan, 1/x) lifts the pen.
+    juce::Path curve;
+    bool down = false;
+    float last = 0;
+    for (int column = 0; column < int(view.graph_y.size()); ++column) {
+        const float y = view.graph_y[size_t(column)];
+        if (std::isnan(y)) { down = false; continue; }
+        const float sy = float(std::clamp(py(y), double(top - h), double(top + 2 * h)));
+        if (down && std::abs(sy - last) < h) curve.lineTo(float(left + column), sy);
+        else curve.startNewSubPath(float(left + column), sy);
+        down = true;
+        last = sy;
+    }
+    g.setColour(orange);
+    g.strokePath(curve, juce::PathStrokeType(1.5f));
+    if (view.trace_column >= 0 && view.trace_column < int(view.graph_y.size())) {
+        const float x = float(left + view.trace_column);
+        g.setColour(shift_cyan);
+        g.drawVerticalLine(int(x), float(top), float(top + h));
+        const float y = view.graph_y[size_t(view.trace_column)];
+        if (!std::isnan(y)) {
+            g.setColour(white);
+            g.fillEllipse(x - 3, float(py(y)) - 3, 6, 6);
+        }
+    }
+    g.restoreState();
+    if (!view.graph_formula.empty() && !view.graph_valid)
+        label(g, face, "Finish the formula", left, top, w, h, 14, grey, juce::Justification::centred);
+
+    if (view.trace_column >= 0)
+        label(g, face, view.trace_text, 12, 203, 296, 21, 13, shift_cyan, juce::Justification::centredLeft, 9);
+    else
+        label(g, face, "K1 zoom · K2 K3 move · Wheel trace", 12, 203, 296, 21, 12, grey,
+              juce::Justification::centredLeft, 9);
+    char range[48];
+    std::snprintf(range, sizeof range, "x ±%.3g", window.half_x);
+    label(g, face, range, 200, 222, 108, 16, 11, grey, juce::Justification::centredRight, 9);
+}
 } // namespace
 
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const CalculatorView& view) {
     g.fillAll(black);
     if (view.page == Page::Settings) { settings_page(g, face, view); return; }
     if (view.page == Page::Power) { power_page(g, face, view); return; }
+    if (view.page == Page::Graph) { graph_page(g, face, view); return; }
 
     const bool shift = view.page == Page::Shift;
     const bool error = view.page == Page::Error;
@@ -271,16 +332,18 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     soft_key(g, face, 1, "Save −", error ? border : white);
     soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
              !shift && !error && !view.saved.empty());
-    const auto title = shift && view.scientific
+    const bool graph = view.mode == PadMode::Graph;
+    const auto title = shift && graph ? "Shift · Graph · Erase = AC"
+        : shift && view.scientific
         ? (view.radians ? (view.saved.empty() ? "Shift · RAD · Erase = AC" : "Shift · RAD")
                         : (view.saved.empty() ? "Shift · DEG · Erase = AC" : "Shift · DEG"))
         : shift ? (view.saved.empty() ? "Shift held · Erase = AC" : "Shift · Erase = AC")
         : view.page == Page::History ? history_label(view)
         : view.scientific ? (view.radians ? "Scientific · RAD" : "Scientific · DEG") : "Calculator";
-    const int title_w = shift && view.saved.empty() ? 294 : 174;
+    const int title_w = shift && (graph || view.saved.empty()) ? 294 : 174;
     label(g, face, title, 13, 50, title_w, 20, 16,
           shift ? shift_cyan : view.scientific && view.page != Page::History ? violet : yellow);
-    if (!view.saved.empty())
+    if (!view.saved.empty() && !graph)
         label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
               juce::Justification::centredRight, 9);
 
@@ -289,9 +352,13 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     } else if (shift) {
         g.setColour(charcoal);
         g.fillRect(14, 76, 292, 27);
-        label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
-        label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);
-        pad_grid(g, face, view.settings.layout, true, 107, 22, 19, 16, view.scientific);
+        if (graph) {
+            label(g, face, "y = " + view.graph_formula, 21, 76, 278, 27, 13, yellow, juce::Justification::centredLeft, 9);
+        } else {
+            label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
+            label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);
+        }
+        pad_grid(g, face, view.settings.layout, true, 107, 22, 19, 16, view.mode);
     } else {
         box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
         label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <utility>
 
 extern "C" {
@@ -151,8 +152,14 @@ void CalculatorApp::handle_pad(unsigned pad) {
         return;
     }
     if (menu != CalculatorPage::Main || finished()) return;
+    const auto mode = pad_mode();
     const auto pressed = shift_held.load(std::memory_order_relaxed)
-        ? shifted_pad_key(settings.layout, pad, calc.scientific()) : key;
+        ? shifted_pad_key(settings.layout, pad, mode) : mode_pad_key(settings.layout, pad, mode);
+    if (graphing) {
+        graph.press(pressed);
+        click();
+        return;
+    }
     calc.press(pressed);
     click();
     if (pressed == K::Equals) maybe_drum_egg();
@@ -200,9 +207,30 @@ void CalculatorApp::handle_button(SurfaceButton button) {
         return;
     }
     if (button == SurfaceButton::PadBank) {
-        // Like switching pad banks on an MPC: bank B is the scientific calculator.
-        calc.set_scientific(!calc.scientific());
+        // Like switching pad banks on an MPC: A Standard, B Scientific, C Graph, then A again.
+        if (graphing) {
+            graphing = false;
+            calc.set_scientific(false);
+        } else if (calc.scientific()) {
+            graphing = true;
+        } else {
+            calc.set_scientific(true);
+        }
         click();
+        return;
+    }
+    if (graphing) {
+        const bool shifted = shift_held.load(std::memory_order_relaxed);
+        if (shifted && button == SurfaceButton::TopLeft) {
+            menu = CalculatorPage::Settings;
+            settings_row = 0;
+            settings_knob_bands.fill(-1);
+        } else if (button == SurfaceButton::Erase) {
+            graph.press(shifted ? K::AllClear : K::Backspace);
+            click();
+        } else if (button == SurfaceButton::WheelPush) {
+            trace_column = -1;
+        }
         return;
     }
 
@@ -235,6 +263,20 @@ void CalculatorApp::handle_button(SurfaceButton button) {
 }
 
 void CalculatorApp::handle_control(const SurfaceInput& input) {
+    if (graphing && menu == CalculatorPage::Main) {
+        // Wheel traces along the curve; K1 zooms, K2 and K3 pan. Knobs are absolute (0–127).
+        const double centre = (int(input.value) - 64) / 32.0;
+        if (is_control(input, SurfaceControl::Wheel) && input.delta)
+            trace_column = trace_column < 0 ? graph_columns / 2
+                         : std::clamp(trace_column + 2 * input.delta, 0, graph_columns - 1);
+        else if (is_control(input, SurfaceControl::K1))
+            graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
+        else if (is_control(input, SurfaceControl::K2))
+            graph_window.x_center = centre * graph_window.half_x;
+        else if (is_control(input, SurfaceControl::K3))
+            graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
+        return;
+    }
     if (is_control(input, SurfaceControl::Wheel) && input.delta) {
         const int delta = std::clamp(input.delta, -2, 2);
         if (menu == CalculatorPage::Power) power_row = std::clamp(power_row + delta, 0, 2);
@@ -403,31 +445,49 @@ void CalculatorApp::flush_settings() {
 
 void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
     CalculatorSettings current;
-    bool scientific;
+    PadMode mode;
     {
         std::lock_guard<std::mutex> hold(calc_lock);
         current = settings;
-        scientific = calc.scientific();
+        mode = pad_mode();
     }
     const auto held = session().held.load();
     const auto shifted = shift_held.load(std::memory_order_relaxed);
     const float scale[] = {0.45f, 0.72f, 1.0f};
     for (unsigned pad = 0; pad < 16; ++pad) {
-        const auto key = calculator_pad_key(current.layout, pad);
+        const auto key = mode_pad_key(current.layout, pad, mode);
         const bool down = (held & (1u << pad)) != 0;
         const float level = scale[int(current.brightness)] * (down ? 1.0f : 0.50f);
-        const auto colour = shifted && shifted_pad_key(current.layout, pad, scientific) != key
+        const auto colour = shifted && shifted_pad_key(current.layout, pad, mode) != key
                               ? led_colour::rgb(0.3f, 0.85f, 1.0f, level)
-                          : key == K::Equals ? led_colour::rgb(1.0f, 0.35f, 0.05f, level)
+                          : key == K::Equals || key == K::VariableX ? led_colour::rgb(1.0f, 0.35f, 0.05f, level)
                           : key >= K::Add ? led_colour::rgb(1.0f, 0.55f, 0.08f, level)
                           : led_colour::white(level);
         lights.pad(pad, colour);
     }
-    lights.button(SurfaceButton::PadBank, scientific ? ButtonLight::Bright : ButtonLight::Off);
-    lights.bank(0, !scientific); // Bank A: Standard. Bank B: Scientific.
-    lights.bank(1, scientific);
+    lights.button(SurfaceButton::PadBank, mode != PadMode::Standard ? ButtonLight::Bright : ButtonLight::Off);
+    for (unsigned bank = 0; bank < 3; ++bank) lights.bank(bank, unsigned(mode) == bank); // A Standard, B Scientific, C Graph
     lights.button(SurfaceButton::Erase, ButtonLight::Dim);
     lights.button(SurfaceButton::NoteRepeat, ButtonLight::Dim);
+}
+
+PadMode CalculatorApp::pad_mode() const {
+    return graphing ? PadMode::Graph : calc.scientific() ? PadMode::Scientific : PadMode::Standard;
+}
+
+void fill_graph_view(CalculatorView& view, const Graph& graph, const GraphWindow& window, int trace_column) {
+    view.graph_formula = graph.formula();
+    view.graph_valid = graph.valid();
+    view.graph_window = window;
+    view.graph_y = graph.sample(window, graph_columns);
+    view.trace_column = trace_column;
+    if (trace_column < 0) return;
+    const double x = window.x_center - window.half_x + 2 * window.half_x * trace_column / (graph_columns - 1);
+    const double y = graph.at(x);
+    char text[64];
+    if (std::isfinite(y)) std::snprintf(text, sizeof text, "x = %.5g   y = %.5g", x, y);
+    else std::snprintf(text, sizeof text, "x = %.5g   y undefined", x);
+    view.trace_text = text;
 }
 
 CalculatorView CalculatorApp::view() {
@@ -438,7 +498,10 @@ CalculatorView CalculatorApp::view() {
         if (calc.viewing_tape()) view.page = CalculatorPage::History;
         else if (calc.error()) view.page = CalculatorPage::Error;
         else if (shift_held.load(std::memory_order_relaxed)) view.page = CalculatorPage::Shift;
+        if (graphing && view.page != CalculatorPage::Shift) view.page = CalculatorPage::Graph;
     }
+    view.mode = pad_mode();
+    if (graphing) fill_graph_view(view, graph, graph_window, trace_column);
     view.result = calc.result();
     view.expression = calc.expression();
     view.saved = calc.saved_number();

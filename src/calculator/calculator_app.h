@@ -3,6 +3,7 @@
 #pragma once
 #include "calculator/calculator_power.h"
 #include "calculator/calculator_settings.h"
+#include "calculator/graph.h"
 #include "runtime/app.h"
 #include <array>
 #include <atomic>
@@ -10,6 +11,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 struct CalculatorSpeakerSnap {
     bool desired = true;
@@ -32,7 +34,7 @@ CalculatorSpeakerAction calculator_speaker_reconcile(
     CalculatorSpeakerSnap state, int headphones, int line_out,
     std::chrono::steady_clock::time_point now, std::optional<int> actual = std::nullopt);
 
-enum class CalculatorPage { Main, Shift, History, Error, Settings, Power };
+enum class CalculatorPage { Main, Shift, History, Error, Settings, Power, Graph };
 
 struct CalculatorView {
     struct HistoryRow { std::string expression, result; };
@@ -43,6 +45,14 @@ struct CalculatorView {
     int history_first = 0, history_index = -1, history_count = 0;
     int decimals = -1;
     bool scientific = false, radians = false;
+    PadMode mode = PadMode::Standard;
+    // Graph: the formula, one y per plot column (NaN = gap), the window, and the traced point.
+    std::string graph_formula;
+    bool graph_valid = false;
+    std::vector<float> graph_y;
+    GraphWindow graph_window;
+    int trace_column = -1;
+    std::string trace_text;
     int settings_row = 0, power_row = 0;
     std::string popup_title, popup_body;
 };
@@ -76,7 +86,13 @@ private:
     bool show_sampler_popup(SurfaceButton button);
     void reconcile_speaker(Hardware& hardware);
 
+    PadMode pad_mode() const;
+
     Calculator calc;
+    Graph graph;
+    bool graphing = false;
+    GraphWindow graph_window;
+    int trace_column = -1;
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;
@@ -105,5 +121,8 @@ private:
 
 juce::Typeface::Ptr calculator_typeface();
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view);
+// Plot area of the graph page, in screen pixels.
+inline constexpr int graph_left = 10, graph_top = 36, graph_columns = 300, graph_rows = 162;
+void fill_graph_view(CalculatorView& view, const Graph& graph, const GraphWindow& window, int trace_column);
 int write_calculator_preview(const std::string& png_path);
 std::optional<int> run_calculator_tool(int argc, char** argv);

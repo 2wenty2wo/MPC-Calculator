@@ -41,8 +41,23 @@ inline constexpr Calculator::Key scientific_pad_key(unsigned pad) {
     return keys[pad];
 }
 
-inline constexpr Calculator::Key shifted_pad_key(PadLayout layout, unsigned pad, bool scientific) {
-    return scientific ? scientific_pad_key(pad) : shifted_calculator_key(calculator_pad_key(layout, pad));
+// Pad Bank A, B and C.
+enum class PadMode { Standard, Scientific, Graph };
+
+// Unshifted pads. In Graph the = pad types x: the graph redraws as you type, so = has no job.
+inline constexpr Calculator::Key mode_pad_key(PadLayout layout, unsigned pad, PadMode mode) {
+    const auto key = calculator_pad_key(layout, pad);
+    return mode == PadMode::Graph && key == Calculator::Key::Equals ? Calculator::Key::VariableX : key;
+}
+
+// Graph's Shift layer is Scientific's with |x| for n! and the constant e for D/R (graphs use radians).
+inline constexpr Calculator::Key shifted_pad_key(PadLayout layout, unsigned pad, PadMode mode) {
+    using K = Calculator::Key;
+    if (mode == PadMode::Standard) return shifted_calculator_key(calculator_pad_key(layout, pad));
+    const auto key = scientific_pad_key(pad);
+    if (mode == PadMode::Graph && key == K::Factorial) return K::Abs;
+    if (mode == PadMode::Graph && key == K::AngleToggle) return K::Euler;
+    return key;
 }
 
 inline const char* calculator_key_label(Calculator::Key key) {
@@ -51,7 +66,7 @@ inline const char* calculator_key_label(Calculator::Key key) {
         ".","=","+","−","×","÷","%","±","√","00"};
     // Text fallbacks: the screen draws x^y and e^x as real superscripts (calculator_page.cpp).
     constexpr const char* scientific[] = {"sin","cos","tan","π","ln","log","x²","x^y",
-        "(",")","1/x","n!","e^x","D/R"};
+        "(",")","1/x","n!","e^x","D/R","x","|x|","e"};
     if (key <= K::DoubleZero) return labels[unsigned(key)];
     if (key >= K::Sin) return scientific[unsigned(key) - unsigned(K::Sin)];
     return "";

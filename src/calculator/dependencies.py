@@ -10,10 +10,30 @@ from urllib.request import urlopen
 CALCULATOR_REVISION = "79e1ac53bba690cdf930e5dcd6ed9dbc4cbfb128"
 FONT_REVISION = "cd5227bd1f61dff3bbd6c814ceaf7ffd95e947d9"
 FONT_SHA256 = "a0bf60ef0f83c5ed4d7a75d45838548b1f6873372dfac88f71804491898d138f"
+# codeplea/tinyexpr (zlib): parses y= formulas for the graph.
+TINYEXPR_REVISION = "ba2e32bbcc2d1e644a7e132d24c2f542821cabe0"
+TINYEXPR_SHA256 = {
+    "tinyexpr.c": "d98452135db9fbd7c233b23e66103450d785df5251067799ddf3cc6bbd96611a",
+    "tinyexpr.h": "6644032507c078167a7ec6e134b6f5bd2147f4d96d955923285dac8c6feb16d8",
+    "LICENSE": "aceec33bbb71b99e691681f24fb92f61de7ac6240ca81075863c58ad76d882c9",
+}
 
 
 def prepare(root):
     root = Path(root)
+    for name, digest in TINYEXPR_SHA256.items():
+        file = root / "build/deps/tinyexpr" / name
+        if not file.is_file():
+            url = f"https://raw.githubusercontent.com/codeplea/tinyexpr/{TINYEXPR_REVISION}/{name}"
+            with urlopen(url, timeout=30) as response:
+                data = response.read(1048576)
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise RuntimeError(f"tinyexpr {name} SHA-256 mismatch")
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(data)
+        elif hashlib.sha256(file.read_bytes()).hexdigest() != digest:
+            raise RuntimeError(f"tinyexpr {name} SHA-256 mismatch")
+
     font = root / "build/deps/jetbrains-mono/JetBrainsMono-Regular.ttf"
     if not font.is_file():
         url = f"https://raw.githubusercontent.com/JetBrains/JetBrainsMono/{FONT_REVISION}/fonts/ttf/{font.name}"

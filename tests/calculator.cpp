@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -559,6 +560,37 @@ static void scientific_angle_and_undo() {
     }
 }
 
+static int mpc_pad(Key key);
+
+static void graph_formulas() {
+    auto typed = [](std::initializer_list<Key> keys) {
+        auto graph = std::make_unique<Graph>();
+        for (auto key : keys) graph->press(key);
+        return graph;
+    };
+    auto g = typed({Key::D2, Key::VariableX});
+    assert(g->expression() == "2*x" && g->formula() == "2x" && g->at(3) == 6);
+    g = typed({Key::Sin, Key::VariableX}); // the bracket closes itself, radians
+    assert(g->expression() == "sin(x)" && std::abs(g->at(M_PI / 2) - 1) < 1e-12);
+    g = typed({Key::Sign, Key::VariableX, Key::Square}); // -x² is -(x²)
+    assert(g->at(3) == -9);
+    g = typed({Key::D2, Key::Power, Key::D3, Key::Power, Key::D2}); // 2^3^2 = 2^9
+    assert(g->at(0) == 512);
+    g = typed({Key::VariableX, Key::D2, Key::OpenParen, Key::VariableX, Key::CloseParen, Key::Pi});
+    assert(g->expression() == "x*2*(x)*pi");
+    g = typed({Key::Reciprocal, Key::VariableX});
+    const auto ys = g->sample({1, 0, 0}, 3);
+    assert(ys[0] == -1 && std::isnan(ys[1]) && ys[2] == 1);
+    g = typed({Key::Log, Key::D1, Key::D0, Key::D0, Key::CloseParen, Key::Add, Key::Ln, Key::Euler});
+    assert(std::abs(g->at(0) - 3) < 1e-12);
+    g = typed({Key::VariableX, Key::Add, Key::Equals, Key::Percent, Key::MemRecall});
+    assert(g->formula() == "x+" && !g->valid() && std::isnan(g->at(1)));
+    g->press(Key::Backspace);
+    assert(g->valid() && g->at(4) == 4);
+    g->press(Key::AllClear);
+    assert(g->formula().empty() && !g->valid());
+}
+
 static void pad_bank_switches_to_scientific() {
     Session session;
     CalculatorApp app;
@@ -567,14 +599,15 @@ static void pad_bank_switches_to_scientific() {
         SurfaceLights lights;
         app.lights(lights, {});
         int light = -1;
-        int bank_a = -1, bank_b = -1;
+        int bank_a = -1, bank_b = -1, bank_c = -1;
         lights.update([&](const MidiPacket& message) {
             if (message.size == 3 && message.bytes[1] == 35) light = message.bytes[2];
             if (message.size == 3 && message.bytes[1] == 57) bank_a = message.bytes[2];
             if (message.size == 3 && message.bytes[1] == 58) bank_b = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 59) bank_c = message.bytes[2];
             return true;
         }, 256);
-        assert((bank_a > 0) != (bank_b > 0) && (bank_b > 0) == (light > 0));
+        assert((bank_a > 0) + (bank_b > 0) + (bank_c > 0) == 1 && (bank_a <= 0) == (light > 0));
         return light;
     };
     pad(app, 2); pad(app, 9); // 30
@@ -588,13 +621,33 @@ static void pad_bank_switches_to_scientific() {
     button(app, SurfaceButton::Shift, false);
     assert(app.view().result == "0.5");
     for (unsigned index = 0; index < 16; ++index) {
-        assert(shifted_pad_key(PadLayout::Mpc, index, true) == shifted_pad_key(PadLayout::Calculator, index, true));
+        assert(shifted_pad_key(PadLayout::Mpc, index, PadMode::Scientific) ==
+               shifted_pad_key(PadLayout::Calculator, index, PadMode::Scientific));
         assert(*calculator_key_label(scientific_pad_key(index)));
     }
     button(app, SurfaceButton::Shift);
     pad(app, 3); // D/R
     button(app, SurfaceButton::Shift, false);
     assert(app.view().radians);
+    button(app, SurfaceButton::PadBank);
+    // Bank C graphs. The X pad replaces =; the calculator keeps its value underneath.
+    assert(app.view().page == CalculatorPage::Graph && pad_bank_light() > 0);
+    pad(app, mpc_pad(Key::Equals));
+    pad(app, mpc_pad(Key::Mul));
+    pad(app, mpc_pad(Key::Equals));
+    view = app.view();
+    assert(view.graph_formula == "x×x" && view.graph_valid && view.graph_y.size() == size_t(graph_columns));
+    assert(view.graph_y.front() == 100.0f && view.trace_column < 0);
+    control(app, SurfaceControl::Wheel, 1);
+    assert(app.view().trace_column == graph_columns / 2 && app.view().trace_text.find("y = ") != std::string::npos);
+    button(app, SurfaceButton::Erase);
+    assert(app.view().graph_formula == "x×" && !app.view().graph_valid);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    pad(app, 0); // |x| replaces n!
+    button(app, SurfaceButton::Erase); // Shift + Erase clears
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().graph_formula.empty() && app.view().result == "0.5");
     button(app, SurfaceButton::PadBank);
     view = app.view();
     assert(!view.scientific && view.result == "0.5");
@@ -1573,6 +1626,7 @@ int main(int argc, char** argv) {
         {"scientific_maths", scientific_mode_maths},
         {"scientific_angle_undo", scientific_angle_and_undo},
         {"pad_bank_scientific", pad_bank_switches_to_scientific},
+        {"graph_formulas", graph_formulas},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},

@@ -53,6 +53,7 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-power"), view, face);
     CalculatorView scientific;
     scientific.scientific = true;
+    scientific.mode = PadMode::Scientific;
     scientific.result = "0";
     capture(variant("-sci-empty"), scientific, face);
     scientific.expression = "sin( 30 )";
@@ -60,6 +61,20 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-sci"), scientific, face);
     scientific.page = CalculatorPage::Shift;
     capture(variant("-sci-shift"), scientific, face);
+    // y = x × sin(x), traced right of centre.
+    Graph graph;
+    for (auto key : {Calculator::Key::VariableX, Calculator::Key::Mul, Calculator::Key::Sin,
+                     Calculator::Key::VariableX, Calculator::Key::CloseParen})
+        graph.press(key);
+    CalculatorView plot;
+    plot.page = CalculatorPage::Graph;
+    plot.mode = PadMode::Graph;
+    fill_graph_view(plot, graph, {}, -1);
+    capture(variant("-graph-help"), plot, face);
+    fill_graph_view(plot, graph, {}, 210);
+    capture(variant("-graph"), plot, face);
+    plot.page = CalculatorPage::Shift;
+    capture(variant("-graph-shift"), plot, face);
     juce::Image splash(juce::Image::ARGB, screen_width, screen_height, true);
     {
         juce::Graphics graphics(splash);

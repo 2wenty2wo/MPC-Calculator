@@ -21,6 +21,8 @@ public:
         // Scientific only: Standard mode ignores them.
         Sin, Cos, Tan, Pi, Ln, Log, Square, Power,
         OpenParen, CloseParen, Reciprocal, Factorial, ExpE, AngleToggle,
+        // Graph formulas only: the calculator ignores them.
+        VariableX, Abs, Euler,
     };
 
     static constexpr int tape_capacity = 20;

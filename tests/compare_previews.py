@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCREENS = ("", "-shift", "-history", "-error", "-settings", "-power", "-popup", "-grouped",
            "-negative", "-scientific", "-rounding", "-empty-history", "-calculator-shift",
            "-memory-empty", "-memory-set", "-error-root", "-error-overflow", "-splash",
-           "-sci", "-sci-shift", "-sci-empty")
+           "-sci", "-sci-shift", "-sci-empty", "-graph", "-graph-help", "-graph-shift")
 SIZE = (320, 240)
 
 
