@@ -284,6 +284,7 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
             s.window = {};
             s.knobs.fill(64);
             s.trace_x = none;
+            s.table_x = std::round(s.table_x / graph_table_step(s.window)) * graph_table_step(s.window);
         } else {
             s.curve ^= 1;
             s.trace_x = none;
@@ -343,7 +344,7 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         }
         else if (const int knob = is_control(input, SurfaceControl::K1) ? 0 : is_control(input, SurfaceControl::K2) ? 1
                                 : is_control(input, SurfaceControl::K3) ? 2 : -1; knob >= 0) {
-            s.knob = knob;
+            if (!s.table || knob == 0) s.knob = knob; // The table ignores the pan knobs, so they never take the bracket.
             s.knobs[size_t(knob)] = input.value;
             s.trace_x = std::numeric_limits<double>::quiet_NaN();
             // The window follows the three knob positions, so a pan bar always means the same place.
@@ -592,8 +593,8 @@ void fill_graph_view(CalculatorView& view, const std::array<Graph, 2>& graphs, c
     const double y = graphs[size_t(screen.curve)].at(x);
     char text[64];
     if (!graphs[size_t(screen.curve)].valid()) std::snprintf(text, sizeof text, "x=%.4g  no formula", x);
-    else if (zero) std::snprintf(text, sizeof text, "Zero at x=%.6g", x);
-    else if (std::isfinite(y)) std::snprintf(text, sizeof text, "x=%.4g  y=%.4g", x, y);
+    else if (zero) std::snprintf(text, sizeof text, "Zero at x=%.6g", x + 0.0);
+    else if (std::isfinite(y)) std::snprintf(text, sizeof text, "x=%.4g  y=%.4g", x + 0.0, y + 0.0);
     else std::snprintf(text, sizeof text, "x=%.4g  y undefined", x);
     view.trace_text = text;
 }
@@ -603,10 +604,12 @@ CalculatorView CalculatorApp::view() {
     CalculatorView view;
     view.page = menu;
     if (menu == CalculatorPage::Main) {
-        if (calc.viewing_tape()) view.page = CalculatorPage::History;
+        const bool shifted = shift_held.load(std::memory_order_relaxed);
+        // Graph first: the hidden calculator's error or history must not hide the Graph Shift page.
+        if (graphing) view.page = shifted ? CalculatorPage::Shift : CalculatorPage::Graph;
+        else if (calc.viewing_tape()) view.page = CalculatorPage::History;
         else if (calc.error()) view.page = CalculatorPage::Error;
-        else if (shift_held.load(std::memory_order_relaxed)) view.page = CalculatorPage::Shift;
-        if (graphing && view.page != CalculatorPage::Shift) view.page = CalculatorPage::Graph;
+        else if (shifted) view.page = CalculatorPage::Shift;
     }
     view.mode = pad_mode();
     if (graphing) fill_graph_view(view, graphs, graph_screen);

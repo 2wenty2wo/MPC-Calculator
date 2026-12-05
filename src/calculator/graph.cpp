@@ -73,10 +73,12 @@ Graph::~Graph() {
 
 void Graph::press(Calculator::Key key) {
     if (key == K::Sign) {
+        if (tokens_.empty()) return; // Nothing to negate yet.
         negated_ = !negated_; // ± negates the whole formula: y = −(…).
     } else if (key == K::Backspace) {
+        if (tokens_.empty()) return;
+        tokens_.pop_back();
         if (tokens_.empty()) negated_ = false;
-        else tokens_.pop_back();
     } else if (key == K::AllClear) {
         tokens_.clear();
         negated_ = false;

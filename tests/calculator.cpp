@@ -561,6 +561,8 @@ static void scientific_angle_and_undo() {
 }
 
 static int mpc_pad(Key key);
+static void type_app(CalculatorApp& app, const char* digits);
+static void press_equals(CalculatorApp& app);
 
 static void graph_formulas() {
     auto typed = [](std::initializer_list<Key> keys) {
@@ -572,7 +574,7 @@ static void graph_formulas() {
     assert(g->expression() == "2*x" && g->formula() == "2x" && g->at(3) == 6);
     g = typed({Key::Sin, Key::VariableX}); // the bracket closes itself, radians
     assert(g->expression() == "sin(x)" && std::abs(g->at(M_PI / 2) - 1) < 1e-12);
-    g = typed({Key::Sign, Key::VariableX, Key::Square}); // -x² is -(x²)
+    g = typed({Key::Sub, Key::VariableX, Key::Square}); // -x² is -(x²)
     assert(g->at(3) == -9);
     g = typed({Key::D2, Key::Power, Key::D3, Key::Power, Key::D2}); // 2^3^2 = 2^9
     assert(g->at(0) == 512);
@@ -594,6 +596,11 @@ static void graph_formulas() {
     assert(g->formula() == "−(x)" && g->at(2) == -2);
     g->press(Key::Sign);
     assert(g->formula() == "x" && g->at(2) == 2);
+    g->press(Key::Sign);
+    g->press(Key::Backspace); // erasing the last token drops the negation too: no stray −()
+    assert(g->formula().empty() && !g->valid());
+    g->press(Key::Sign);
+    assert(g->formula().empty()); // nothing to negate
     assert(typed({Key::D2, Key::Reciprocal, Key::VariableX})->formula() == "2×1/(x"); // not "21/(x"
     assert(typed({Key::VariableX, Key::Square, Key::D2})->formula() == "x²×2");
     g = typed({Key::Reciprocal, Key::VariableX}); // a pole changes sign but is no zero
@@ -604,6 +611,25 @@ static void graph_formulas() {
     GraphWindow wide;
     wide.half_x = 13;
     assert(graph_table_step({}) == 1 && graph_table_step(wide) == 1 && graph_table_step({40, 0, 0}) == 5);
+}
+
+// A Scientific error or open history stays with the calculator: Graph still shows its own Shift page.
+static void graph_shift_ignores_hidden_calculator_state() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    button(app, SurfaceButton::PadBank);
+    type_app(app, "1");
+    pad(app, mpc_pad(Key::Div));
+    type_app(app, "0");
+    press_equals(app);
+    assert(app.view().page == CalculatorPage::Error);
+    button(app, SurfaceButton::PadBank);
+    assert(app.view().page == CalculatorPage::Graph);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Graph);
 }
 
 static void pad_bank_switches_to_scientific() {
@@ -1708,6 +1734,7 @@ int main(int argc, char** argv) {
         {"scientific_angle_undo", scientific_angle_and_undo},
         {"pad_bank_scientific", pad_bank_switches_to_scientific},
         {"graph_formulas", graph_formulas},
+        {"graph_shift_hidden_state", graph_shift_ignores_hidden_calculator_state},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},
