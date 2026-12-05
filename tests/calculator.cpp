@@ -486,6 +486,11 @@ static void scientific_mode_maths() {
     num(fresh, "20", "undo keeps the number a switch carried");
     tap(fresh, {Key::D7, Key::Undo});
     num(fresh, "20", "undo returns to the carried number");
+    Calculator zero;
+    tap(zero, {Key::D5, Key::Add, Key::D0});
+    zero.set_scientific(true);
+    num(zero, "0", "a typed 0 stays 0 across a switch");
+
     Calculator longest;
     longest.set_scientific(true);
     for (int i = 0; i < 17; ++i) longest.press(dig(1 + i % 9));

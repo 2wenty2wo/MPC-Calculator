@@ -307,7 +307,9 @@ struct Calculator::Impl {
         const bool keep = !engine->display.is_error;
         // A number being typed is not in CurrentValue yet: retype it instead.
         const auto shown = engine->display.primary;
-        const bool typing = keep && engine->manager.IsEngineRecording() && shown != L"0";
+        const bool recording = engine->manager.IsEngineRecording();
+        const bool typing = keep && recording && shown != L"0"; // A typed or fresh 0 stays 0.
+
         const Value value = engine->manager.CurrentValue();
         const auto memory = engine->manager.MemoryValues();
         const bool radians = engine->radians;
@@ -326,7 +328,7 @@ struct Calculator::Impl {
                 else if (ch == L'.') record({Key::Dot, std::nullopt, std::nullopt});
             }
             if (!shown.empty() && shown.front() == L'-') record({Key::Sign, std::nullopt, std::nullopt});
-        } else if (keep && !(value == Value(0))) {
+        } else if (keep && !recording && !(value == Value(0))) {
             value_at_clear = value;
             engine->manager.RecallValue(value);
         }

@@ -33,7 +33,8 @@ public:
 
     void press(Key key);
     void set_decimals(int mode); // -1 FLOAT, 0..6 fixed (display only)
-    // Keeps the shown number and starts a new calculation; undo stops there.
+    // Keeps the shown number and starts a new calculation. A result is the new start;
+    // a number being typed is retyped, so undo removes its digits.
     void set_scientific(bool on);
     bool scientific() const;
     bool radians() const;
