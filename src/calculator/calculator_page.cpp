@@ -27,7 +27,9 @@ const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, 
     track {0xff45454d}, border {0xff5e5e66}, grey {0xff787880},
     error_fill {0xff3a0513}, orange {0xffff8000}, mpc_orange {0xffff8a00},
     // Shift LED rgb(0.3, 0.85, 1.0) → pad half fill / "Shift held" title.
-    shift_cyan {0xff4dd9ff}, popup_outline {0xffc8c8c8};
+    shift_cyan {0xff4dd9ff}, popup_outline {0xffc8c8c8},
+    // Scientific operator LED rgb(0.65, 0.3, 1.0).
+    violet {0xffb070ff};
 
 void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,
            int x, int y, int w, int h, float size, juce::Colour colour,
@@ -59,12 +61,13 @@ void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, con
 }
 
 void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
-              int row_h = 22, int box_h = 19, float font = 16) {
+              int row_h = 22, int box_h = 19, float font = 16, bool scientific = false) {
     constexpr int pad_w = 70;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
-            const auto key = calculator_pad_key(layout, unsigned((3 - row) * 4 + column));
-            const auto shown = shift ? shifted_calculator_key(key) : key;
+            const unsigned pad = unsigned((3 - row) * 4 + column);
+            const auto key = calculator_pad_key(layout, pad);
+            const auto shown = shift ? shifted_pad_key(layout, pad, scientific) : key;
             const bool modified = shown != key;
             const bool accent = key >= K::Equals;
             const auto normal_fill = key == K::Equals ? orange : accent ? yellow : interior;
@@ -250,11 +253,15 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     soft_key(g, face, 1, "Save −", error ? border : white);
     soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
              !shift && !error && !view.saved.empty());
-    const auto title = shift
-        ? (view.saved.empty() ? "Shift held · Erase = AC" : "Shift · Erase = AC")
-        : view.page == Page::History ? history_label(view) : "Calculator";
+    const auto title = shift && view.scientific
+        ? (view.radians ? (view.saved.empty() ? "Shift · RAD · Erase = AC" : "Shift · RAD")
+                        : (view.saved.empty() ? "Shift · DEG · Erase = AC" : "Shift · DEG"))
+        : shift ? (view.saved.empty() ? "Shift held · Erase = AC" : "Shift · Erase = AC")
+        : view.page == Page::History ? history_label(view)
+        : view.scientific ? (view.radians ? "Scientific · RAD" : "Scientific · DEG") : "Calculator";
     const int title_w = shift && view.saved.empty() ? 294 : 174;
-    label(g, face, title, 13, 50, title_w, 20, 16, shift ? shift_cyan : yellow);
+    label(g, face, title, 13, 50, title_w, 20, 16,
+          shift ? shift_cyan : view.scientific && view.page != Page::History ? violet : yellow);
     if (!view.saved.empty())
         label(g, face, "Saved: " + view.saved, 174, 50, 132, 20, 13, shift || error ? grey : white,
               juce::Justification::centredRight, 9);
@@ -266,7 +273,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
         g.fillRect(14, 76, 292, 27);
         label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
         label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);
-        pad_grid(g, face, view.settings.layout, true, 107);
+        pad_grid(g, face, view.settings.layout, true, 107, 22, 19, 16, view.scientific);
     } else {
         box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
         label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);

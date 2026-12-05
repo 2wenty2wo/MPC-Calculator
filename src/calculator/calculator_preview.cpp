@@ -51,6 +51,13 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-settings"), view, face);
     view.page = CalculatorPage::Power;
     capture(variant("-power"), view, face);
+    CalculatorView scientific;
+    scientific.scientific = true;
+    scientific.expression = "sin( 30 )";
+    scientific.result = "0.5";
+    capture(variant("-sci"), scientific, face);
+    scientific.page = CalculatorPage::Shift;
+    capture(variant("-sci-shift"), scientific, face);
     juce::Image splash(juce::Image::ARGB, screen_width, screen_height, true);
     {
         juce::Graphics graphics(splash);

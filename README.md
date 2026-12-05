@@ -59,6 +59,10 @@ Your Akai MPC Sample, now with the one feature Akai forgot: **long division.**
 
 Hold Shift for **square roots, percentages and double-zero** at NO EXTRA COST.
 
+And if you press Pad Bank in the next ten minutes, we'll throw in a whole **scientific calculator**: sin, cos, tan, logs, powers, brackets and π, with real order of operations. Bank B lights up. Your TI-83 gets the day off.
+
+<p align="center"><img src="tests/golden/preview-calc-sci-shift.png" width="280" alt="Scientific mode with Shift held: every pad shows its digit and its scientific function"></p>
+
 Lunch break over? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
 
 ## ☎️ Order now!
@@ -91,6 +95,8 @@ Calculator also not included. Technically, it's the MPC.</sub></p>
 | --- | --- |
 | Pads | Digits, `.`, `=` and `+ − × ÷`. Pick the MPC or Calculator layout in Settings. |
 | Hold Shift | Sign, Root, Percent and `00` on the pads |
+| Pad Bank | Standard ↔ Scientific. Bank A or B lights to show which. Switching keeps the number on screen. |
+| Hold Shift (Scientific) | sin cos tan π / ln log x² x^y / ( ) √ 1/x / ± n! e^x D/R, top row to bottom. D/R switches degrees and radians. |
 | Erase / Shift+Erase | Delete / AC. After `=`, Erase twice to clear the result. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. With Shift: Settings / Save − / Forget. |

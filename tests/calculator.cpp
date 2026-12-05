@@ -17,6 +17,7 @@
 #include <iterator>
 #include <string>
 #include <thread>
+#include <vector>
 #include <sys/wait.h>
 
 using Key = Calculator::Key;
@@ -407,6 +408,171 @@ static void pad(CalculatorApp& app, int n) {
     app.surface(event);
 }
 
+static std::string shown(const Calculator& c) {
+    return std::string(c.result()) + "|" + c.expression() + "|" + (c.radians() ? "rad" : "deg");
+}
+
+static void scientific_mode_maths() {
+    Calculator bare;
+    tap(bare, {Key::D9, Key::Sqrt, Key::Add, Key::D1, Key::Equals});
+    assert(std::string(bare.expression()).find('(') == std::string::npos);
+    assert(std::string(bare.tape_expression_at(0)).find('(') == std::string::npos);
+    bare.set_scientific(true);
+    tap(bare, {Key::D3, Key::D0, Key::Sin, Key::Equals});
+    assert(std::string(bare.expression()) == "sin( 30 ) =");
+    assert(std::string(bare.tape_expression_at(1)) == "sin( 30 ) =");
+
+    Calculator c;
+    tap(c, {Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals});
+    num(c, "20", "standard keeps immediate execution");
+    const auto before = shown(c);
+    for (unsigned key = unsigned(Key::Sin); key <= unsigned(Key::AngleToggle); ++key) c.press(Key(key));
+    assert(shown(c) == before && !c.scientific());
+    c.set_scientific(true);
+    assert(c.scientific() && !c.radians());
+    num(c, "20", "switching keeps the result");
+    const std::pair<std::vector<Key>, const char*> cases[] = {
+        {{Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals}, "14"},
+        {{Key::D3, Key::D0, Key::Sin}, "0.5"},
+        {{Key::D6, Key::D0, Key::Cos}, "0.5"},
+        {{Key::D4, Key::D5, Key::Tan}, "1"},
+        {{Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Mul, Key::D4, Key::Equals}, "20"},
+        {{Key::D5, Key::Factorial}, "120"},
+        {{Key::D2, Key::Power, Key::D1, Key::D0, Key::Equals}, "1024"},
+        {{Key::D1, Key::D0, Key::D0, Key::Log}, "2"},
+        {{Key::D1, Key::Ln}, "0"},
+        {{Key::D0, Key::ExpE}, "1"},
+        {{Key::D4, Key::Square}, "16"},
+        {{Key::D4, Key::Reciprocal}, "0.25"},
+        {{Key::D9, Key::Sqrt}, "3"},
+        {{Key::D7, Key::Sign}, "-7"},
+        {{Key::D1, Key::Add, Key::D2, Key::Mul, Key::OpenParen, Key::D3, Key::Sub, Key::D1,
+          Key::CloseParen, Key::Power, Key::D2, Key::Equals}, "9"},
+    };
+    for (const auto& [keys, want] : cases) {
+        c.press(Key::AllClear);
+        for (Key key : keys) c.press(key);
+        num(c, want, want);
+    }
+    tap(c, {Key::AllClear, Key::D0, Key::Log});
+    assert(c.error() && std::string(c.error_message()) == "Invalid input");
+    c.press(Key::Pi);
+    assert(!c.error());
+    contains(c, "3.14159265", "π starts fresh after an error");
+    c.set_scientific(false);
+    contains(c, "3.14159265", "π survives the switch back");
+    tap(c, {Key::AllClear, Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals});
+    num(c, "20", "standard again after scientific");
+
+    Calculator typed;
+    tap(typed, {Key::D1, Key::D2, Key::Dot, Key::D5});
+    typed.set_scientific(true);
+    num(typed, "12.5", "a number being typed survives the switch");
+    typed.press(Key::D0);
+    num(typed, "12.50", "and can still be typed");
+    typed.press(Key::Sign);
+    typed.set_scientific(false);
+    num(typed, "-12.50", "and its sign");
+    typed.press(Key::Undo);
+    num(typed, "12.50", "undo stops at the switch");
+
+    Calculator error;
+    tap(error, {Key::D1, Key::Div, Key::D0, Key::Equals});
+    error.set_scientific(true);
+    assert(!error.error());
+    num(error, "0", "an error does not survive the switch");
+}
+
+static void scientific_angle_and_undo() {
+    Calculator c;
+    c.set_scientific(true);
+    c.press(Key::AngleToggle);
+    assert(c.radians());
+    tap(c, {Key::AllClear, Key::Pi, Key::Div, Key::D2, Key::Equals, Key::Sin});
+    num(c, "1", "sin(π/2) in radians");
+    assert(c.radians());
+    c.press(Key::Undo);
+    c.press(Key::Redo);
+    num(c, "1", "redo replays in radians after AC");
+    tap(c, {Key::AllClear, Key::AngleToggle});
+    assert(!c.radians());
+    c.press(Key::Undo);
+    assert(c.radians());
+    c.press(Key::Redo);
+    assert(!c.radians());
+    c.set_scientific(false);
+    c.set_scientific(true);
+    assert(!c.radians());
+
+    // Every undo lands on the exact screen before the undone key; every redo comes back.
+    const Key steps[] = {Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Power, Key::D2,
+                         Key::Equals, Key::Sin, Key::AngleToggle, Key::D1, Key::Cos, Key::Add, Key::Pi,
+                         Key::Equals, Key::Ln, Key::Backspace, Key::D2, Key::Factorial, Key::Reciprocal};
+    Calculator s;
+    s.set_scientific(true);
+    std::vector<std::string> screens {shown(s)};
+    for (Key key : steps) {
+        s.press(key);
+        screens.push_back(shown(s));
+    }
+    for (size_t i = screens.size() - 1; i > 0; --i) {
+        s.press(Key::Undo);
+        if (shown(s) != screens[i - 1]) {
+            std::fprintf(stderr, "undo %zu: got %s want %s\n", i, shown(s).c_str(), screens[i - 1].c_str());
+            assert(false);
+        }
+    }
+    for (size_t i = 1; i < screens.size(); ++i) {
+        s.press(Key::Redo);
+        if (shown(s) != screens[i]) {
+            std::fprintf(stderr, "redo %zu: got %s want %s\n", i, shown(s).c_str(), screens[i].c_str());
+            assert(false);
+        }
+    }
+}
+
+static void pad_bank_switches_to_scientific() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    auto pad_bank_light = [&app] {
+        SurfaceLights lights;
+        app.lights(lights, {});
+        int light = -1;
+        lights.update([&](const MidiPacket& message) {
+            if (message.size == 3 && message.bytes[1] == 35) light = message.bytes[2];
+            return true;
+        }, 64);
+        return light;
+    };
+    pad(app, 2); pad(app, 9); // 30
+    button(app, SurfaceButton::PadBank);
+    auto view = app.view();
+    assert(view.scientific && !view.radians && view.result == "30" && view.popup_title.empty());
+    assert(pad_bank_light() > 0);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    pad(app, 12); // sin
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().result == "0.5");
+    for (unsigned index = 0; index < 16; ++index) {
+        assert(shifted_pad_key(PadLayout::Mpc, index, true) == shifted_pad_key(PadLayout::Calculator, index, true));
+        assert(*calculator_key_label(scientific_pad_key(index)));
+    }
+    button(app, SurfaceButton::Shift);
+    pad(app, 3); // D/R
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().radians);
+    button(app, SurfaceButton::PadBank);
+    view = app.view();
+    assert(!view.scientific && view.result == "0.5");
+    assert(pad_bank_light() <= 0);
+    button(app, SurfaceButton::Shift);
+    pad(app, 6); // 7: in Standard, Shift leaves digits alone
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().result == "7");
+}
+
 static int32_t click_sample(CalculatorApp& app) {
     pad(app, 0);
     AudioBlock input {}, output {};
@@ -542,7 +708,6 @@ static void sampler_button_popups() {
         {SurfaceButton::Seq, "Sequence of operations: left to right."},
         {SurfaceButton::Sample, "Sample size: 1."},
         {SurfaceButton::SampleSelect, "Selected: the answer."},
-        {SurfaceButton::PadBank, "Pad Bank balance: 0"},
         {SurfaceButton::PadFx, "No effects. Results are dry."},
         {SurfaceButton::KnobFx, "Knob FX: K1 sets decimals."},
         {SurfaceButton::TapTempo, "Tempo has no effect on arithmetic."},
@@ -1373,6 +1538,9 @@ int main(int argc, char** argv) {
         {"main_volume_click", main_volume_scales_the_click},
         {"drum_machine_eggs", drum_machine_easter_eggs},
         {"sampler_popups", sampler_button_popups},
+        {"scientific_maths", scientific_mode_maths},
+        {"scientific_angle_undo", scientific_angle_and_undo},
+        {"pad_bank_scientific", pad_bank_switches_to_scientific},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},

@@ -29,9 +29,29 @@ inline constexpr Calculator::Key shifted_calculator_key(Calculator::Key key) {
     }
 }
 
+// Scientific mode's Shift layer, by physical pad (0 = bottom left), in both layouts.
+inline constexpr Calculator::Key scientific_pad_key(unsigned pad) {
+    using K = Calculator::Key;
+    constexpr std::array<K, 16> keys {
+        K::Sign, K::Factorial, K::ExpE, K::AngleToggle,
+        K::OpenParen, K::CloseParen, K::Sqrt, K::Reciprocal,
+        K::Ln, K::Log, K::Square, K::Power,
+        K::Sin, K::Cos, K::Tan, K::Pi,
+    };
+    return keys[pad];
+}
+
+inline constexpr Calculator::Key shifted_pad_key(PadLayout layout, unsigned pad, bool scientific) {
+    return scientific ? scientific_pad_key(pad) : shifted_calculator_key(calculator_pad_key(layout, pad));
+}
+
 inline const char* calculator_key_label(Calculator::Key key) {
     using K = Calculator::Key;
     constexpr const char* labels[] = {"0","1","2","3","4","5","6","7","8","9",
         ".","=","+","−","×","÷","%","±","√","00"};
-    return key <= K::DoubleZero ? labels[unsigned(key)] : "";
+    constexpr const char* scientific[] = {"sin","cos","tan","π","ln","log","x²","x^y",
+        "(",")","1/x","n!","e^x","D/R"};
+    if (key <= K::DoubleZero) return labels[unsigned(key)];
+    if (key >= K::Sin) return scientific[unsigned(key) - unsigned(K::Sin)];
+    return "";
 }

@@ -37,7 +37,7 @@ std::optional<K> button_key(SurfaceButton button, bool shifted) {
     }
 }
 
-bool sampler_popup_copy(SurfaceButton button, const char* result, std::string& title, std::string& body) {
+bool sampler_popup_copy(SurfaceButton button, std::string& title, std::string& body) {
     switch (button) {
     case SurfaceButton::Chop:
         title = "Chop"; body = "To chop a number, press ÷."; return true;
@@ -61,8 +61,6 @@ bool sampler_popup_copy(SurfaceButton button, const char* result, std::string& t
         title = "Sample"; body = "Sample size: 1."; return true;
     case SurfaceButton::SampleSelect:
         title = "Sample Select"; body = "Selected: the answer."; return true;
-    case SurfaceButton::PadBank:
-        title = "Pad Bank"; body = std::string("Pad Bank balance: ") + result; return true;
     case SurfaceButton::PadFx:
         title = "Pad FX"; body = "No effects. Results are dry."; return true;
     case SurfaceButton::KnobFx:
@@ -153,7 +151,8 @@ void CalculatorApp::handle_pad(unsigned pad) {
         return;
     }
     if (menu != CalculatorPage::Main || finished()) return;
-    const auto pressed = shift_held.load(std::memory_order_relaxed) ? shifted_calculator_key(key) : key;
+    const auto pressed = shift_held.load(std::memory_order_relaxed)
+        ? shifted_pad_key(settings.layout, pad, calc.scientific()) : key;
     calc.press(pressed);
     click();
     if (pressed == K::Equals) maybe_drum_egg();
@@ -198,6 +197,12 @@ void CalculatorApp::handle_button(SurfaceButton button) {
         if (button == SurfaceButton::TopLeft) menu = CalculatorPage::Main;
         else if (button == SurfaceButton::Minus || button == SurfaceButton::Plus || button == SurfaceButton::WheelPush)
             change_setting(button == SurfaceButton::Minus ? -1 : 1, false);
+        return;
+    }
+    if (button == SurfaceButton::PadBank) {
+        // Like switching pad banks on an MPC: bank B is the scientific calculator.
+        calc.set_scientific(!calc.scientific());
+        click();
         return;
     }
 
@@ -272,7 +277,7 @@ void CalculatorApp::dismiss_popup() {
 bool CalculatorApp::show_sampler_popup(SurfaceButton button) {
     if (menu != CalculatorPage::Main || calc.viewing_tape() || calc.error()) return false;
     std::string title, body;
-    if (!sampler_popup_copy(button, calc.result(), title, body)) return false;
+    if (!sampler_popup_copy(button, title, body)) return false;
     popup_title = std::move(title);
     popup_body = std::move(body);
     popup_until = Clock::now() + std::chrono::milliseconds(2000);
@@ -398,9 +403,11 @@ void CalculatorApp::flush_settings() {
 
 void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
     CalculatorSettings current;
+    bool scientific;
     {
         std::lock_guard<std::mutex> hold(calc_lock);
         current = settings;
+        scientific = calc.scientific();
     }
     const auto held = session().held.load();
     const auto shifted = shift_held.load(std::memory_order_relaxed);
@@ -409,12 +416,17 @@ void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
         const auto key = calculator_pad_key(current.layout, pad);
         const bool down = (held & (1u << pad)) != 0;
         const float level = scale[int(current.brightness)] * (down ? 1.0f : 0.50f);
-        const auto colour = shifted && shifted_calculator_key(key) != key ? led_colour::rgb(0.3f, 0.85f, 1.0f, level)
+        const auto colour = shifted && shifted_pad_key(current.layout, pad, scientific) != key
+                              ? led_colour::rgb(0.3f, 0.85f, 1.0f, level)
                           : key == K::Equals ? led_colour::rgb(1.0f, 0.35f, 0.05f, level)
+                          : key >= K::Add && scientific ? led_colour::rgb(0.65f, 0.3f, 1.0f, level)
                           : key >= K::Add ? led_colour::rgb(1.0f, 0.55f, 0.08f, level)
                           : led_colour::white(level);
         lights.pad(pad, colour);
     }
+    lights.button(SurfaceButton::PadBank, scientific ? ButtonLight::Bright : ButtonLight::Off);
+    lights.bank(0, !scientific); // Bank A: Standard. Bank B: Scientific.
+    lights.bank(1, scientific);
     lights.button(SurfaceButton::Erase, ButtonLight::Dim);
     lights.button(SurfaceButton::NoteRepeat, ButtonLight::Dim);
 }
@@ -436,6 +448,8 @@ CalculatorView CalculatorApp::view() {
     view.settings_row = settings_row;
     view.power_row = power_row;
     view.decimals = calc.decimals();
+    view.scientific = calc.scientific();
+    view.radians = calc.radians();
     view.history_index = calc.tape_index();
     view.history_count = calc.tape_count();
     view.history_first = std::clamp(view.history_index - 2, 0, std::max(0, view.history_count - 4));

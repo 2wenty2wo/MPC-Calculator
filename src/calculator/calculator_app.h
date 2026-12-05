@@ -42,6 +42,7 @@ struct CalculatorView {
     std::array<HistoryRow, 4> history {};
     int history_first = 0, history_index = -1, history_count = 0;
     int decimals = -1;
+    bool scientific = false, radians = false;
     int settings_row = 0, power_row = 0;
     std::string popup_title, popup_body;
 };
