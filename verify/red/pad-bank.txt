@@ -1,0 +1,10 @@
+# Hand-seeded defect for pad-bank: in src/calculator/calculator_controls.h replaced
+#           K::Sin, K::Cos, K::Tan, K::Pi,
+# with
+#           K::Cos, K::Sin, K::Tan, K::Pi,
+# command: sh verify/check.sh pad_bank_scientific
+calculator-test: tests/calculator.cpp:572: void pad_bank_switches_to_scientific(): Assertion `app.view().result == "0.5"' failed.
+qemu: uncaught target signal 6 (Aborted) - core dumped
+Aborted (core dumped)
+exit: 0
+FAIL pad_bank_scientific: the assertion above failed (Shift+pad 12 gave cos 30, not sin 30 = 0.5)

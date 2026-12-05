@@ -1,0 +1,14 @@
+ts	id	event	commit	hash	note	result
+2026-12-05T13:22:34Z	standard-unchanged	add	23dd170	2831c05e585bd768	Standard mode is unchanged: every pre-existing test passes and all 18 Standard screens (plus 3 Scientific) are pixel-equal to tests/golden	unchecked
+2026-12-05T13:22:35Z	scientific-results	add	23dd170	7d7ce40e3e5b7dc9	Scientific gives CalcManager's answers (2+3x4=14, sin30=0.5, 5!=120, 2^10=1024, log100=2, brackets); Standard ignores scientific keys with the state unchanged; a switch keeps the shown number, a typed number and its sign, and drops an error; ( works first after a switch; AC reaches 0	unchecked
+2026-12-05T13:22:35Z	undo-replay	add	23dd170	bef83a018d48075f	In Scientific every Undo lands on the exact screen (result, expression, DEG/RAD) before the undone key and every Redo returns, across brackets, x^y, functions and angle changes; the angle survives AC	unchecked
+2026-12-05T13:22:35Z	pad-bank	add	23dd170	bad1561424fc9018	Pad Bank toggles Standard/Scientific keeping the number and lights Pad Bank in Scientific; Shift+pads give the 16 scientific keys by physical pad in both layouts; in Standard Shift+pads are unchanged	unchecked
+2026-12-05T13:22:45Z	standard-unchanged	run	23dd170	2831c05e585bd768	exit 0, 43.7 s	holds
+2026-12-05T13:23:29Z	scientific-results	run	23dd170	7d7ce40e3e5b7dc9	exit 0, 11.3 s	holds
+2026-12-05T13:23:41Z	undo-replay	run	23dd170	bef83a018d48075f	exit 0, 11.5 s	holds
+2026-12-05T13:23:52Z	pad-bank	run	23dd170	bad1561424fc9018	exit 0, 10.9 s	holds
+2026-12-05T13:34:09Z	standard-unchanged	run	23dd170	2831c05e585bd768	exit 0, 430.6 s	holds
+2026-12-05T13:41:20Z	scientific-results	run	23dd170	7d7ce40e3e5b7dc9	exit 0, 10.7 s	holds
+2026-12-05T13:41:31Z	undo-replay	run	23dd170	bef83a018d48075f	exit 0, 13.1 s	holds
+2026-12-05T13:41:45Z	pad-bank	run	23dd170	bad1561424fc9018	exit 0, 9.9 s	holds
+2026-12-05T13:42:02Z	pad-bank	run	23dd170	bad1561424fc9018	exit 0, 9.8 s	holds

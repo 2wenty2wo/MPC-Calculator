@@ -1,0 +1,10 @@
+# Hand-seeded defect for scientific-results: in src/calculator/calculator.cpp replaced
+#   IsEngineRecording() && shown != L"0";
+# with
+#   IsEngineRecording();
+# command: sh verify/check.sh scientific_maths
+FAIL a bracket first after switching a fresh screen: got '0' (raw '0') want '20'
+calculator-test: tests/calculator.cpp:83: void num(Calculator&, const char*, const char*): Assertion `false && what' failed.
+qemu: uncaught target signal 6 (Aborted) - core dumped
+Aborted (core dumped)
+exit: 0
