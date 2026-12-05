@@ -24,3 +24,8 @@ ts	id	event	commit	hash	note	result
 2026-12-05T13:55:45Z	scientific-results	run	ffe89cd	1337adb46f9e3151	exit 0, 10.8 s	holds
 2026-12-05T13:55:56Z	undo-replay	run	ffe89cd	519e2e4d53f8301a	exit 0, 12.7 s	holds
 2026-12-05T13:56:09Z	pad-bank	run	ffe89cd	0b5b981a7b4dcf96	exit 0, 14.9 s	holds
+2026-12-05T14:07:35Z	standard-unchanged	run	a714a3b	3ab899169acde936	exit 0, 45.9 s	holds
+2026-12-05T14:08:22Z	scientific-results	run	a714a3b	2d2e320b3e95c296	exit 0, 11.6 s	holds
+2026-12-05T14:08:35Z	undo-replay	run	a714a3b	143ced1c7ac6f92e	exit 0, 12.3 s	holds
+2026-12-05T14:08:47Z	pad-bank	sync	a714a3b	0b5b981a7b4dcf96	re-read after a714a3b: typed-0 switch	holds
+2026-12-05T14:08:48Z	pad-bank	run	a714a3b	0b5b981a7b4dcf96	exit 0, 10.6 s	holds
