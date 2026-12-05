@@ -41,3 +41,14 @@ ts	id	event	commit	hash	note	result
 2026-12-05T16:11:20Z	standard-unchanged	run	e8cf62e	3ab899169acde936	exit 0, 45.4 s	holds
 2026-12-05T16:12:05Z	scientific-results	run	e8cf62e	2d2e320b3e95c296	exit 0, 9.3 s	holds
 2026-12-05T16:12:15Z	undo-replay	run	e8cf62e	143ced1c7ac6f92e	exit 0, 9.8 s	holds
+2026-12-05T16:13:19Z	waived-src-calculator-calculator-app-h	waive	60c87ac		declarations only: two view fields (scientific, radians); behaviour is covered through calculator_app.cpp by pad-bank	waived
+2026-12-05T16:13:19Z	waived-src-calculator-calculator-preview-cpp	waive	60c87ac		preview fixture: draws fixed views for the golden images; its output is checked pixel-for-pixel by standard-unchanged	waived
+2026-12-05T16:13:19Z	waived-promo-production-audio-make-audio-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-blender-inspect-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-blender-render-shots-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-edit-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-inspect-sheet-clip-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-vfx-comp-close-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-vfx-grok-video-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-vfx-render-plate-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
+2026-12-05T16:13:19Z	waived-promo-production-vfx-solve-close-py	waive	60c87ac		the owner's own uncommitted promo-video scripts, untouched by this run and not part of the calculator	waived
