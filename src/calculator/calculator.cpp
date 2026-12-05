@@ -186,6 +186,8 @@ struct Calculator::Impl {
                 return;
             }
             manager.SetScientificMode();
+            // Standard's 16 digits: 32 do not fit the 320 px screen.
+            manager.SetPrecision(16);
             if (radians) manager.SendCommand(Command::CommandRAD);
         }
     };
@@ -206,6 +208,7 @@ struct Calculator::Impl {
     std::deque<TapeEntry> tape;
     std::vector<Edit> edits, redo;
     Memory memory_at_clear;
+    std::optional<Value> value_at_clear; // The number a mode switch kept: the start, not an edit.
     bool replayable = true;
 
     void apply(const Edit& edit) {
@@ -261,6 +264,7 @@ struct Calculator::Impl {
         auto memory = engine->manager.MemoryValues();
         engine = std::make_unique<Engine>(scientific, radians_at_clear);
         engine->manager.SetMemoryValues(memory_at_clear);
+        if (value_at_clear) engine->manager.RecallValue(*value_at_clear);
         for (const auto& edit : edits) apply(edit);
         engine->manager.SetMemoryValues(memory);
     }
@@ -292,6 +296,7 @@ struct Calculator::Impl {
         engine->erase_stage = EraseStage::Normal;
         memory_at_clear = engine->manager.MemoryValues();
         radians_at_clear = engine->radians;
+        value_at_clear.reset();
         edits.clear();
         redo.clear();
         replayable = true;
@@ -300,8 +305,8 @@ struct Calculator::Impl {
     void switch_mode(bool on) {
         const bool keep = !engine->display.is_error;
         // A number being typed is not in CurrentValue yet: retype it instead.
-        const bool typing = keep && engine->manager.IsEngineRecording();
         const auto shown = engine->display.primary;
+        const bool typing = keep && engine->manager.IsEngineRecording() && shown != L"0";
         const Value value = engine->manager.CurrentValue();
         const auto memory = engine->manager.MemoryValues();
         const bool radians = engine->radians;
@@ -310,6 +315,7 @@ struct Calculator::Impl {
         engine->manager.SetMemoryValues(memory);
         memory_at_clear = memory;
         radians_at_clear = radians;
+        value_at_clear.reset();
         edits.clear();
         redo.clear();
         replayable = true;
@@ -320,7 +326,8 @@ struct Calculator::Impl {
             }
             if (!shown.empty() && shown.front() == L'-') record({Key::Sign, std::nullopt, std::nullopt});
         } else if (keep && !(value == Value(0))) {
-            record({Key::Equals, value, std::nullopt});
+            value_at_clear = value;
+            engine->manager.RecallValue(value);
         }
     }
 };

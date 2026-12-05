@@ -49,6 +49,7 @@ inline const char* calculator_key_label(Calculator::Key key) {
     using K = Calculator::Key;
     constexpr const char* labels[] = {"0","1","2","3","4","5","6","7","8","9",
         ".","=","+","−","×","÷","%","±","√","00"};
+    // Text fallbacks: the screen draws x^y and e^x as real superscripts (calculator_page.cpp).
     constexpr const char* scientific[] = {"sin","cos","tan","π","ln","log","x²","x^y",
         "(",")","1/x","n!","e^x","D/R"};
     if (key <= K::DoubleZero) return labels[unsigned(key)];

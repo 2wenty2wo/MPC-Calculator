@@ -476,6 +476,21 @@ static void scientific_mode_maths() {
     typed.press(Key::Undo);
     num(typed, "12.50", "undo stops at the switch");
 
+    Calculator fresh;
+    fresh.set_scientific(true);
+    tap(fresh, {Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Mul, Key::D4, Key::Equals});
+    num(fresh, "20", "a bracket first after switching a fresh screen");
+    fresh.set_scientific(false);
+    fresh.set_scientific(true);
+    tap(fresh, {Key::Undo, Key::Undo});
+    num(fresh, "20", "undo keeps the number a switch carried");
+    tap(fresh, {Key::D7, Key::Undo});
+    num(fresh, "20", "undo returns to the carried number");
+    Calculator digits;
+    digits.set_scientific(true);
+    tap(digits, {Key::D1, Key::Div, Key::D3, Key::Equals});
+    assert(std::string(digits.result()).size() <= 18);
+
     Calculator error;
     tap(error, {Key::D1, Key::Div, Key::D0, Key::Equals});
     error.set_scientific(true);

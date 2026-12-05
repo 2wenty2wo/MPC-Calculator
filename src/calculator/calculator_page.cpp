@@ -3,6 +3,7 @@
 #include "calculator/calculator_app.h"
 #include "runtime/screen.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 extern "C" {
@@ -60,6 +61,26 @@ void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, con
     label(g, face, value, x + 2, 10, 82, 26, 14, filled ? black : outline, juce::Justification::centred);
 }
 
+// The font has no superscript y or x, so x^y and e^x draw a smaller, raised exponent.
+void key_label(juce::Graphics& g, const juce::Typeface::Ptr& face, K key, int x, int y, int w, int h,
+               float size, juce::Colour colour, float minimum = 0.0f) {
+    const char* base = key == K::Power ? "x" : key == K::ExpE ? "e" : nullptr;
+    if (!base) {
+        label(g, face, calculator_key_label(key), x, y, w, h, size, colour, juce::Justification::centred, minimum);
+        return;
+    }
+    const char* power = key == K::Power ? "y" : "x";
+    const float small = size * 0.7f;
+    const auto width = [&](const char* text, float height) {
+        return int(std::ceil(juce::GlyphArrangement::getStringWidth(
+            juce::Font(juce::FontOptions(face).withHeight(height)), text)));
+    };
+    const int base_w = width(base, size), power_w = width(power, small);
+    const int left = x + (w - base_w - power_w) / 2;
+    label(g, face, base, left, y, base_w + 1, h, size, colour);
+    label(g, face, power, left + base_w, y - int(size * 0.3f), power_w + 1, h, small, colour);
+}
+
 void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
               int row_h = 22, int box_h = 19, float font = 16, bool scientific = false) {
     constexpr int pad_w = 70;
@@ -87,15 +108,12 @@ void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layo
                 g.setColour(normal_outline);
                 g.drawRect(x, top, pad_w, box_h);
                 // Glyphs stay inside their half (leave the divider pixel clear).
-                label(g, face, calculator_key_label(key), x + 1, top, half - 2, box_h, 16, normal_ink,
-                      juce::Justification::centred);
-                label(g, face, calculator_key_label(shown), x + half + 1, top, pad_w - half - 2, box_h, 16,
-                      black, juce::Justification::centred);
+                key_label(g, face, key, x + 1, top, half - 2, box_h, 16, normal_ink);
+                key_label(g, face, shown, x + half + 1, top, pad_w - half - 2, box_h, 16, black);
             } else {
                 const auto ink = accent ? black : shift ? grey : white;
                 box(g, x, top, pad_w, box_h, normal_fill, normal_outline);
-                label(g, face, calculator_key_label(shown), x + 2, top, pad_w - 4, box_h, font, ink,
-                      juce::Justification::centred, 9);
+                key_label(g, face, shown, x + 2, top, pad_w - 4, box_h, font, ink, 9);
             }
         }
     }
@@ -278,7 +296,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
         box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
         label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);
         if (view.scientific && view.expression.empty() && !error)
-            label(g, face, "Hold Shift: sin cos tan log π ( )", 23, 82, 274, 33, 13, grey,
+            label(g, face, "Hold Shift: sin cos tan log π ( )", 23, 82, 274, 33, 13, popup_outline,
                   juce::Justification::centredLeft, 9);
         box(g, 14, 117, 292, 74, error ? error_fill : charcoal, error ? crimson : amber);
         if (error) {
