@@ -260,38 +260,69 @@ void history_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calc
 }
 // K1–K3 sit under the three footer slots, as on every other page: label above, knob position below.
 void graph_footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
-    const auto& window = view.graph_window;
+    const auto& window = view.graph.window;
     char text[3][32];
     std::snprintf(text[0], sizeof text[0], "Zoom: ±%.3g", window.half_x);
     std::snprintf(text[1], sizeof text[1], "Move x: %.3g", window.x_center);
     std::snprintf(text[2], sizeof text[2], "Move y: %.3g", window.y_center);
-    focus_slot(g, view.graph_knob);
+    focus_slot(g, view.graph.knob);
     for (int knob = 0; knob < 3; ++knob) {
         const int x = knob == 0 ? 12 : knob == 1 ? 124 : 228;
         label(g, face, text[knob], x, 203, knob == 2 ? 83 : 99, 21, 11, white, juce::Justification::centredLeft, 9);
         g.setColour(track);
         g.fillRect(x, 230, 80, 4);
         g.setColour(white);
-        g.fillRect(x + std::clamp(view.graph_knobs[size_t(knob)], 0, 127) * 74 / 127, 230, 6, 4);
+        g.fillRect(x + std::clamp(view.graph.knobs[size_t(knob)], 0, 127) * 74 / 127, 230, 6, 4);
     }
 }
 
-// Stock page shape: soft keys on top, y = formula, the plot, knob slots underneath.
+const juce::Colour curve_colour[2] {orange, blue};
+const char* const curve_name[2] {"y1", "y2"};
+
+void graph_table(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    constexpr int left = graph_left, top = graph_top, w = graph_columns, row_h = 16;
+    constexpr int col_w = w / 3;
+    box(g, left - 1, top - 1, w + 2, graph_rows + 2, black, track);
+    g.setColour(charcoal);
+    g.fillRect(left, top, w, row_h);
+    label(g, face, "x", left + 6, top, col_w - 12, row_h, 12, white, juce::Justification::centredRight);
+    for (int curve = 0; curve < 2; ++curve)
+        label(g, face, curve_name[curve], left + (curve + 1) * col_w + 6, top, col_w - 12, row_h, 12,
+              curve_colour[curve], juce::Justification::centredRight);
+    for (int row = 0; row < int(view.graph_table.size()); ++row) {
+        const int y = top + row_h + 2 + row * row_h;
+        for (int column = 0; column < 3; ++column)
+            label(g, face, view.graph_table[size_t(row)][size_t(column)], left + column * col_w + 6, y, col_w - 12,
+                  row_h, 13, column == 0 ? grey : white, juce::Justification::centredRight, 9);
+    }
+    g.setColour(track);
+    for (int column = 1; column < 3; ++column) g.drawVerticalLine(left + column * col_w, float(top), float(top + graph_rows));
+}
+
+// Stock page shape: soft keys on top, the current y = formula, the plot or table, knob slots underneath.
 void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
-    const bool tracing = view.trace_column >= 0;
+    const auto& screen = view.graph;
+    const int current = screen.curve;
+    const bool tracing = screen.trace_column >= 0;
     soft_key(g, face, 0, tracing ? "Trace off" : "Trace", white, tracing);
-    soft_key(g, face, 1, "Reset view", white);
-    soft_key(g, face, 2, "Clear y=", view.graph_formula.empty() ? border : crimson);
-    label(g, face, "y =", 13, 40, 34, 24, 16, violet);
-    if (view.graph_formula.empty())
-        label(g, face, "x is the orange pad · Shift: sin cos ( )", 48, 40, 260, 24, 13, popup_outline,
+    soft_key(g, face, 1, current ? "Curve y2" : "Curve y1", curve_colour[current]);
+    soft_key(g, face, 2, screen.table ? "Graph" : "Table", white);
+    label(g, face, std::string(curve_name[current]) + " =", 13, 40, 40, 24, 16, curve_colour[current]);
+    const auto& formula = view.graph_formula[size_t(current)];
+    if (formula.empty())
+        label(g, face, "x is the orange pad · Shift: sin cos ( )", 56, 40, 252, 24, 13, popup_outline,
               juce::Justification::centredLeft, 9);
     else
-        label(g, face, view.graph_formula, 48, 40, 260, 24, 16, view.graph_valid ? yellow : grey,
+        label(g, face, formula, 56, 40, 252, 24, 16, view.graph_valid[size_t(current)] ? yellow : grey,
               juce::Justification::centredLeft, 9);
+    if (screen.table) {
+        graph_table(g, face, view);
+        graph_footer(g, face, view);
+        return;
+    }
 
     constexpr int left = graph_left, top = graph_top, w = graph_columns, h = graph_rows;
-    const auto& window = view.graph_window;
+    const auto& window = screen.window;
     const double half_y = window.half_x * h / w;
     const auto px = [&](double x) { return left + (x - window.x_center + window.half_x) / (2 * window.half_x) * (w - 1); };
     const auto py = [&](double y) { return top + (h - 1) * (0.5 - (y - window.y_center) / (2 * half_y)); };
@@ -301,33 +332,38 @@ void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calcul
     g.setColour(border);
     g.drawHorizontalLine(int(std::lround(py(0))), float(left), float(left + w));
     g.drawVerticalLine(int(std::lround(px(0))), float(top), float(top + h));
-    // A gap (NaN) or a jump taller than the screen (tan, 1/x) lifts the pen.
-    juce::Path curve;
-    bool down = false;
-    float last = 0;
-    for (int column = 0; column < int(view.graph_y.size()); ++column) {
-        const float y = view.graph_y[size_t(column)];
-        if (std::isnan(y)) { down = false; continue; }
-        const float sy = float(std::clamp(py(y), double(top - h), double(top + 2 * h)));
-        if (down && std::abs(sy - last) < h) curve.lineTo(float(left + column), sy);
-        else curve.startNewSubPath(float(left + column), sy);
-        down = true;
-        last = sy;
+    // The other curve first, so the one being edited and traced draws on top.
+    for (const int curve : {1 - current, current}) {
+        // A gap (NaN) or a jump taller than the screen (tan, 1/x) lifts the pen.
+        juce::Path path;
+        bool down = false;
+        float last = 0;
+        const auto& ys = view.graph_y[size_t(curve)];
+        for (int column = 0; column < int(ys.size()); ++column) {
+            const float y = ys[size_t(column)];
+            if (std::isnan(y)) { down = false; continue; }
+            const float sy = float(std::clamp(py(y), double(top - h), double(top + 2 * h)));
+            if (down && std::abs(sy - last) < h) path.lineTo(float(left + column), sy);
+            else path.startNewSubPath(float(left + column), sy);
+            down = true;
+            last = sy;
+        }
+        g.setColour(curve_colour[curve]);
+        g.strokePath(path, juce::PathStrokeType(1.5f));
     }
-    g.setColour(orange);
-    g.strokePath(curve, juce::PathStrokeType(1.5f));
-    if (view.trace_column >= 0 && view.trace_column < int(view.graph_y.size())) {
-        const float x = float(left + view.trace_column);
+    const auto& ys = view.graph_y[size_t(current)];
+    if (tracing && screen.trace_column < int(ys.size())) {
+        const float x = float(left + screen.trace_column);
         g.setColour(shift_cyan);
         g.drawVerticalLine(int(x), float(top), float(top + h));
-        const float y = view.graph_y[size_t(view.trace_column)];
+        const float y = std::isnan(screen.trace_x) ? ys[size_t(screen.trace_column)] : 0.0f;
         if (!std::isnan(y)) {
             g.setColour(white);
             g.fillEllipse(x - 3, float(py(y)) - 3, 6, 6);
         }
     }
     g.restoreState();
-    if (!view.graph_formula.empty() && !view.graph_valid)
+    if (!formula.empty() && !view.graph_valid[size_t(current)])
         label(g, face, "Finish the formula", left, top, w, h, 14, grey, juce::Justification::centred);
 
     if (tracing) {
@@ -352,7 +388,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
     if (graph) {
         soft_key(g, face, 0, "Settings", white);
         soft_key(g, face, 1, "Reset view", white);
-        soft_key(g, face, 2, "Clear y=", view.graph_formula.empty() ? border : crimson);
+        soft_key(g, face, 2, "Clear y=", view.graph_formula[size_t(view.graph.curve)].empty() ? border : crimson);
     } else {
         soft_key(g, face, 0, shift ? "Settings" : "Save +", error ? border : white);
         soft_key(g, face, 1, "Save −", error ? border : white);
@@ -379,7 +415,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
         g.setColour(charcoal);
         g.fillRect(14, 76, 292, 27);
         if (graph) {
-            label(g, face, "y = " + view.graph_formula, 21, 76, 278, 27, 13, yellow, juce::Justification::centredLeft, 9);
+            label(g, face, std::string(view.graph.curve ? "y2 = " : "y1 = ") + view.graph_formula[size_t(view.graph.curve)], 21, 76, 278, 27, 13, yellow, juce::Justification::centredLeft, 9);
         } else {
             label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
             label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);

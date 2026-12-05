@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -36,6 +37,18 @@ CalculatorSpeakerAction calculator_speaker_reconcile(
 
 enum class CalculatorPage { Main, Shift, History, Error, Settings, Power, Graph };
 
+// Graph page state besides the formulas: what the knobs, wheel and top buttons have set.
+struct GraphScreen {
+    GraphWindow window;
+    int curve = 0;          // 0 = y1, 1 = y2: the pads type into it and the trace follows it.
+    int trace_column = -1;  // -1: no trace.
+    double trace_x = std::numeric_limits<double>::quiet_NaN(); // Exact x when the trace sits on a zero.
+    bool table = false;
+    double table_x = 0;     // x of the first table row.
+    std::array<int, 3> knobs {64, 64, 64}; // K1 zoom, K2 move x, K3 move y (0–127).
+    int knob = 0;           // Last knob used: its footer slot gets the focus bracket.
+};
+
 struct CalculatorView {
     struct HistoryRow { std::string expression, result; };
     CalculatorPage page = CalculatorPage::Main;
@@ -46,15 +59,13 @@ struct CalculatorView {
     int decimals = -1;
     bool scientific = false, radians = false;
     PadMode mode = PadMode::Standard;
-    // Graph: the formula, one y per plot column (NaN = gap), the window, and the traced point.
-    std::string graph_formula;
-    bool graph_valid = false;
-    std::vector<float> graph_y;
-    GraphWindow graph_window;
-    int trace_column = -1;
+    // Graph: both formulas, one y per plot column for each (NaN = gap), the trace and the table.
+    GraphScreen graph;
+    std::array<std::string, 2> graph_formula;
+    std::array<bool, 2> graph_valid {};
+    std::array<std::vector<float>, 2> graph_y;
     std::string trace_text;
-    std::array<int, 3> graph_knobs {64, 64, 64}; // K1 zoom, K2 move x, K3 move y (0–127)
-    int graph_knob = 0; // Last knob used: its footer slot gets the focus bracket.
+    std::vector<std::array<std::string, 3>> graph_table; // x, y1, y2
     int settings_row = 0, power_row = 0;
     std::string popup_title, popup_body;
 };
@@ -87,16 +98,14 @@ private:
     void dismiss_popup();
     bool show_sampler_popup(SurfaceButton button);
     void reconcile_speaker(Hardware& hardware);
+    void handle_graph_button(SurfaceButton button, bool shifted);
 
     PadMode pad_mode() const;
 
     Calculator calc;
-    Graph graph;
+    std::array<Graph, 2> graphs;
     bool graphing = false;
-    GraphWindow graph_window;
-    int trace_column = -1;
-    std::array<int, 3> graph_knobs {64, 64, 64};
-    int graph_knob = 0;
+    GraphScreen graph_screen;
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;
@@ -126,7 +135,9 @@ private:
 juce::Typeface::Ptr calculator_typeface();
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view);
 // Plot area of the graph page, in screen pixels.
-inline constexpr int graph_left = 10, graph_top = 66, graph_columns = 300, graph_rows = 130;
-void fill_graph_view(CalculatorView& view, const Graph& graph, const GraphWindow& window, int trace_column);
+inline constexpr int graph_left = 10, graph_top = 66, graph_columns = 300, graph_rows = 130, graph_table_rows = 7;
+void fill_graph_view(CalculatorView& view, const std::array<Graph, 2>& graphs, const GraphScreen& screen);
+// Table spacing: a 1, 2 or 5 step near a tenth of the half width, so ±10 steps by 1.
+double graph_table_step(const GraphWindow& window);
 int write_calculator_preview(const std::string& png_path);
 std::optional<int> run_calculator_tool(int argc, char** argv);

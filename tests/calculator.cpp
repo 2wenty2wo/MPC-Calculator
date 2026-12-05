@@ -589,6 +589,14 @@ static void graph_formulas() {
     assert(g->valid() && g->at(4) == 4);
     g->press(Key::AllClear);
     assert(g->formula().empty() && !g->valid());
+    g = typed({Key::Reciprocal, Key::VariableX}); // a pole changes sign but is no zero
+    assert(g->roots({10, 0, 0}, 300).empty());
+    g = typed({Key::Sin, Key::VariableX});
+    const auto zeros = g->roots({10, 0, 0}, 300);
+    assert(zeros.size() == 7 && zeros[3] == 0 && std::abs(zeros[4] - M_PI) < 1e-12);
+    GraphWindow wide;
+    wide.half_x = 13;
+    assert(graph_table_step({}) == 1 && graph_table_step(wide) == 1 && graph_table_step({40, 0, 0}) == 5);
 }
 
 static void pad_bank_switches_to_scientific() {
@@ -632,30 +640,61 @@ static void pad_bank_switches_to_scientific() {
     button(app, SurfaceButton::PadBank);
     // Bank C graphs. The X pad replaces =; the calculator keeps its value underneath.
     assert(app.view().page == CalculatorPage::Graph && pad_bank_light() > 0);
-    pad(app, mpc_pad(Key::Equals));
-    pad(app, mpc_pad(Key::Mul));
+    for (auto key : {Key::Equals, Key::Mul, Key::Equals, Key::Sub, Key::D4}) pad(app, mpc_pad(key)); // x×x−4
+    view = app.view();
+    assert(view.graph_formula[0] == "x×x−4" && view.graph_valid[0] && view.graph_y[0].size() == size_t(graph_columns));
+    assert(view.graph_y[0].front() == 96.0f && view.graph.trace_column < 0 && view.graph_formula[1].empty());
+    // Wheel push hops the trace from zero to zero, then wraps round.
+    button(app, SurfaceButton::WheelPush);
+    view = app.view();
+    assert(std::abs(view.graph.trace_x + 2) < 1e-9 && view.trace_text.rfind("Zero at x=-2", 0) == 0);
+    button(app, SurfaceButton::WheelPush);
+    assert(std::abs(app.view().graph.trace_x - 2) < 1e-9);
+    button(app, SurfaceButton::WheelPush);
+    assert(std::abs(app.view().graph.trace_x + 2) < 1e-9);
+    control(app, SurfaceControl::Wheel, 1);
+    view = app.view();
+    assert(std::isnan(view.graph.trace_x) && view.trace_text.find("y=") != std::string::npos);
+    button(app, SurfaceButton::TopLeft); // Trace off
+    assert(app.view().graph.trace_column < 0);
+    control(app, SurfaceControl::K1, 0, 85);
+    assert(app.view().graph.window.half_x == 20 && app.view().graph.knobs[0] == 85);
+    control(app, SurfaceControl::K3, 0, 64);
+    assert(app.view().graph.knob == 2); // the footer bracket follows the last knob
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopMiddle); // Shift: Reset view
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().graph.window.half_x == 10 && app.view().graph.knobs[0] == 64);
+    // Table: steps of 1 at ±10, the middle of the view on the fourth row. The wheel scrolls it.
+    button(app, SurfaceButton::TopRight);
+    view = app.view();
+    assert(view.graph.table && view.graph_table.size() == size_t(graph_table_rows));
+    assert(view.graph_table[3][0] == "0" && view.graph_table[3][1] == "-4" && view.graph_table[3][2].empty());
+    control(app, SurfaceControl::Wheel, 1);
+    assert(app.view().graph_table[0][0] == "-2" && app.view().graph_table[0][1] == "0");
+    button(app, SurfaceButton::TopRight);
+    assert(!app.view().graph.table);
+    // y2 takes its own formula; y1 stays.
+    button(app, SurfaceButton::TopMiddle);
     pad(app, mpc_pad(Key::Equals));
     view = app.view();
-    assert(view.graph_formula == "x×x" && view.graph_valid && view.graph_y.size() == size_t(graph_columns));
-    assert(view.graph_y.front() == 100.0f && view.trace_column < 0);
-    control(app, SurfaceControl::Wheel, 1);
-    assert(app.view().trace_column == graph_columns / 2 && app.view().trace_text.find("y=") != std::string::npos);
-    button(app, SurfaceButton::TopLeft); // Trace off
-    assert(app.view().trace_column < 0);
-    control(app, SurfaceControl::K1, 0, 85);
-    assert(app.view().graph_window.half_x == 20 && app.view().graph_knobs[0] == 85);
-    control(app, SurfaceControl::K3, 0, 64);
-    assert(app.view().graph_knob == 2); // the footer bracket follows the last knob
-    button(app, SurfaceButton::TopMiddle); // Reset view
-    assert(app.view().graph_window.half_x == 10 && app.view().graph_knobs[0] == 64);
+    assert(view.graph.curve == 1 && view.graph_formula[1] == "x" && view.graph_formula[0] == "x×x−4");
+    button(app, SurfaceButton::WheelPush);
+    assert(app.view().graph.trace_x == 0);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopRight); // Shift: Clear y=
+    button(app, SurfaceButton::Shift, false);
+    button(app, SurfaceButton::WheelPush);
+    assert(app.view().graph_formula[1].empty() && app.view().popup_title == "Zero");
+    button(app, SurfaceButton::TopMiddle);
     button(app, SurfaceButton::Erase);
-    assert(app.view().graph_formula == "x×" && !app.view().graph_valid);
+    assert(app.view().graph_formula[0] == "x×x−" && !app.view().graph_valid[0]);
     button(app, SurfaceButton::Shift);
     assert(app.view().page == CalculatorPage::Shift);
     pad(app, 0); // |x| replaces n!
     button(app, SurfaceButton::Erase); // Shift + Erase clears
     button(app, SurfaceButton::Shift, false);
-    assert(app.view().graph_formula.empty() && app.view().result == "0.5");
+    assert(app.view().graph_formula[0].empty() && app.view().result == "0.5");
     button(app, SurfaceButton::PadBank);
     view = app.view();
     assert(!view.scientific && view.result == "0.5");

@@ -63,7 +63,7 @@ And if you press Pad Bank in the next ten minutes, we'll throw in a whole **scie
 
 <p align="center"><img src="tests/golden/preview-calc-sci-shift.png" width="280" alt="Scientific mode with Shift held: every pad shows its digit and its scientific function"></p>
 
-Press it again and it **draws**. Bank C is a graph: type `y =` with the pads, where the orange pad is now **x**. Turn the wheel to trace the curve, K1 to zoom, K2 and K3 to move around.
+Press it again and it **draws**. Bank C is a graph: type `y =` with the pads, where the orange pad is now **x**. Two curves at once, a table of values, and push the wheel to jump to where the curve crosses zero.
 
 <p align="center"><img src="tests/golden/preview-calc-graph.png" width="280" alt="Graph mode plotting y = x×sin(x) with a traced point"></p>
 
@@ -101,7 +101,7 @@ Calculator also not included. Technically, it's the MPC.</sub></p>
 | Hold Shift | Sign, Root, Percent and `00` on the pads |
 | Pad Bank | Standard → Scientific → Graph → Standard. Bank A, B or C lights to show which. Switching keeps the number on screen. |
 | Hold Shift (Scientific) | sin cos tan π / ln log x² x^y / ( ) √ 1/x / ± n! e^x D/R, top row to bottom. D/R switches degrees and radians. Not in Scientific yet: inverse trig, hyperbolic functions, `%`, `00`. The mode resets to Standard on restart. |
-| Graph | The = pad types x. Hold Shift for the Scientific functions, with |x| and e in place of n! and D/R. Top buttons: Trace, Reset view, Clear y=. Erase deletes, Shift + Erase clears. Wheel moves the trace, K1 zooms, K2 and K3 move the view. Trig uses radians. The formula resets on restart. |
+| Graph | The = pad types x. Hold Shift for the Scientific functions, with |x| and e in place of n! and D/R. Top buttons: Trace · Curve y1/y2 · Table; with Shift: Settings · Reset view · Clear y=. Erase deletes, Shift + Erase clears. Wheel moves the trace (or scrolls the table); push it to jump to the next zero. K1 zooms, K2 and K3 move the view. Trig uses radians. Zeros that only touch the axis (like x² at 0) are not found. The formulas reset on restart. |
 | Erase / Shift+Erase | Delete / AC. After `=`, Erase twice to clear the result. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. With Shift: Settings / Save − / Forget. |

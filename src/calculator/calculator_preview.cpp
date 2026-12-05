@@ -61,20 +61,28 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-sci"), scientific, face);
     scientific.page = CalculatorPage::Shift;
     capture(variant("-sci-shift"), scientific, face);
-    // y = x × sin(x), traced right of centre.
-    Graph graph;
-    for (auto key : {Calculator::Key::VariableX, Calculator::Key::Mul, Calculator::Key::Sin,
-                     Calculator::Key::VariableX, Calculator::Key::CloseParen})
-        graph.press(key);
+    // y1 = x × sin(x) traced to a zero, y2 = x ÷ 2 behind it.
+    using Key = Calculator::Key;
+    std::array<Graph, 2> graphs;
+    for (auto key : {Key::VariableX, Key::Mul, Key::Sin, Key::VariableX, Key::CloseParen}) graphs[0].press(key);
+    for (auto key : {Key::VariableX, Key::Div, Key::D2}) graphs[1].press(key);
     CalculatorView plot;
     plot.page = CalculatorPage::Graph;
     plot.mode = PadMode::Graph;
-    fill_graph_view(plot, graph, {}, -1);
+    GraphScreen screen;
+    fill_graph_view(plot, graphs, screen);
     capture(variant("-graph-help"), plot, face);
-    fill_graph_view(plot, graph, {}, 210);
+    screen.trace_x = graphs[0].roots(screen.window, graph_columns)[3]; // π: -3π, -2π, -π, then π (0 only touches)
+    screen.trace_column = 196;
+    fill_graph_view(plot, graphs, screen);
     capture(variant("-graph"), plot, face);
     plot.page = CalculatorPage::Shift;
     capture(variant("-graph-shift"), plot, face);
+    plot.page = CalculatorPage::Graph;
+    screen.table = true;
+    screen.table_x = -3;
+    fill_graph_view(plot, graphs, screen);
+    capture(variant("-graph-table"), plot, face);
     juce::Image splash(juce::Image::ARGB, screen_width, screen_height, true);
     {
         juce::Graphics graphics(splash);

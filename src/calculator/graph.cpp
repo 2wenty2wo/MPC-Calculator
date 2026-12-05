@@ -120,9 +120,34 @@ std::vector<float> Graph::sample(const GraphWindow& window, int columns) const {
     std::vector<float> ys(size_t(std::max(columns, 0)), std::numeric_limits<float>::quiet_NaN());
     if (!compiled_ || columns < 2) return ys;
     for (int column = 0; column < columns; ++column) {
-        const double x = window.x_center - window.half_x + 2 * window.half_x * column / (columns - 1);
-        const double y = at(x);
+        const double y = at(graph_column_x(window, column, columns));
         if (std::isfinite(y) && std::abs(y) < 1e30) ys[size_t(column)] = float(y);
     }
     return ys;
+}
+
+std::vector<double> Graph::roots(const GraphWindow& window, int columns) const {
+    std::vector<double> found;
+    if (!compiled_ || columns < 2) return found;
+    const auto column_x = [&](int column) { return graph_column_x(window, column, columns); };
+    double a = column_x(0), fa = at(a);
+    for (int column = 1; column <= columns; ++column) {
+        if (fa == 0) found.push_back(a);
+        if (column == columns) break;
+        const double b = column_x(column), fb = at(b);
+        if (std::isfinite(fa) && std::isfinite(fb) && fa != 0 && fb != 0 && (fa < 0) != (fb < 0)) {
+            double lo = a, hi = b, flo = fa;
+            for (int step = 0; step < 64 && lo != hi; ++step) {
+                const double mid = (lo + hi) / 2, fm = at(mid);
+                if (fm == 0) { lo = hi = mid; break; }
+                if ((fm < 0) == (flo < 0)) { lo = mid; flo = fm; } else { hi = mid; }
+            }
+            const double x = (lo + hi) / 2;
+            // A sign change across a pole (1/x, tan) bisects to a huge value, not a zero.
+            if (std::abs(at(x)) < 1e-6) found.push_back(std::abs(x) < 1e-12 * window.half_x ? 0 : x);
+        }
+        a = b;
+        fa = fb;
+    }
+    return found;
 }
