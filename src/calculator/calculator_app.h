@@ -53,6 +53,7 @@ struct CalculatorView {
     GraphWindow graph_window;
     int trace_column = -1;
     std::string trace_text;
+    std::array<int, 3> graph_knobs {64, 64, 64}; // K1 zoom, K2 move x, K3 move y (0–127)
     int settings_row = 0, power_row = 0;
     std::string popup_title, popup_body;
 };
@@ -93,6 +94,7 @@ private:
     bool graphing = false;
     GraphWindow graph_window;
     int trace_column = -1;
+    std::array<int, 3> graph_knobs {64, 64, 64};
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;
@@ -122,7 +124,7 @@ private:
 juce::Typeface::Ptr calculator_typeface();
 void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr font, const CalculatorView& view);
 // Plot area of the graph page, in screen pixels.
-inline constexpr int graph_left = 10, graph_top = 36, graph_columns = 300, graph_rows = 162;
+inline constexpr int graph_left = 10, graph_top = 66, graph_columns = 300, graph_rows = 130;
 void fill_graph_view(CalculatorView& view, const Graph& graph, const GraphWindow& window, int trace_column);
 int write_calculator_preview(const std::string& png_path);
 std::optional<int> run_calculator_tool(int argc, char** argv);

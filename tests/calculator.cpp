@@ -639,7 +639,13 @@ static void pad_bank_switches_to_scientific() {
     assert(view.graph_formula == "x×x" && view.graph_valid && view.graph_y.size() == size_t(graph_columns));
     assert(view.graph_y.front() == 100.0f && view.trace_column < 0);
     control(app, SurfaceControl::Wheel, 1);
-    assert(app.view().trace_column == graph_columns / 2 && app.view().trace_text.find("y = ") != std::string::npos);
+    assert(app.view().trace_column == graph_columns / 2 && app.view().trace_text.find("y=") != std::string::npos);
+    button(app, SurfaceButton::TopLeft); // Trace off
+    assert(app.view().trace_column < 0);
+    control(app, SurfaceControl::K1, 0, 85);
+    assert(app.view().graph_window.half_x == 20 && app.view().graph_knobs[0] == 85);
+    button(app, SurfaceButton::TopMiddle); // Reset view
+    assert(app.view().graph_window.half_x == 10 && app.view().graph_knobs[0] == 64);
     button(app, SurfaceButton::Erase);
     assert(app.view().graph_formula == "x×" && !app.view().graph_valid);
     button(app, SurfaceButton::Shift);

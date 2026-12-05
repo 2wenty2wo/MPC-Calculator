@@ -225,11 +225,16 @@ void CalculatorApp::handle_button(SurfaceButton button) {
             menu = CalculatorPage::Settings;
             settings_row = 0;
             settings_knob_bands.fill(-1);
-        } else if (button == SurfaceButton::Erase) {
-            graph.press(shifted ? K::AllClear : K::Backspace);
+        } else if (button == SurfaceButton::Erase || button == SurfaceButton::TopRight) {
+            graph.press(shifted || button == SurfaceButton::TopRight ? K::AllClear : K::Backspace);
             click();
-        } else if (button == SurfaceButton::WheelPush) {
-            trace_column = -1;
+        } else if (button == SurfaceButton::TopLeft || button == SurfaceButton::WheelPush) {
+            trace_column = trace_column < 0 && button == SurfaceButton::TopLeft ? graph_columns / 2 : -1;
+            click();
+        } else if (button == SurfaceButton::TopMiddle) {
+            graph_window = {};
+            graph_knobs.fill(64);
+            click();
         }
         return;
     }
@@ -270,11 +275,11 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
             trace_column = trace_column < 0 ? graph_columns / 2
                          : std::clamp(trace_column + 2 * input.delta, 0, graph_columns - 1);
         else if (is_control(input, SurfaceControl::K1))
-            graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
+            graph_knobs[0] = input.value, graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
         else if (is_control(input, SurfaceControl::K2))
-            graph_window.x_center = centre * graph_window.half_x;
+            graph_knobs[1] = input.value, graph_window.x_center = centre * graph_window.half_x;
         else if (is_control(input, SurfaceControl::K3))
-            graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
+            graph_knobs[2] = input.value, graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
         return;
     }
     if (is_control(input, SurfaceControl::Wheel) && input.delta) {
@@ -485,8 +490,8 @@ void fill_graph_view(CalculatorView& view, const Graph& graph, const GraphWindow
     const double x = window.x_center - window.half_x + 2 * window.half_x * trace_column / (graph_columns - 1);
     const double y = graph.at(x);
     char text[64];
-    if (std::isfinite(y)) std::snprintf(text, sizeof text, "x = %.5g   y = %.5g", x, y);
-    else std::snprintf(text, sizeof text, "x = %.5g   y undefined", x);
+    if (std::isfinite(y)) std::snprintf(text, sizeof text, "x=%.4g  y=%.4g", x, y);
+    else std::snprintf(text, sizeof text, "x=%.4g  y undefined", x);
     view.trace_text = text;
 }
 
@@ -502,6 +507,7 @@ CalculatorView CalculatorApp::view() {
     }
     view.mode = pad_mode();
     if (graphing) fill_graph_view(view, graph, graph_window, trace_column);
+    view.graph_knobs = graph_knobs;
     view.result = calc.result();
     view.expression = calc.expression();
     view.saved = calc.saved_number();

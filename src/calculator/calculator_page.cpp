@@ -259,14 +259,36 @@ void history_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calc
         g.fillRect(311, 80 + view.history_index * 96 / std::max(1, view.history_count - 1), 4, 12);
     }
 }
-// y = formula on top, the plot in the middle, the trace or the knob help underneath.
+// K1–K3 sit under the three footer slots, as on every other page: label above, knob position below.
+void graph_footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
+    const auto& window = view.graph_window;
+    char text[3][32];
+    std::snprintf(text[0], sizeof text[0], "Zoom: ±%.3g", window.half_x);
+    std::snprintf(text[1], sizeof text[1], "Move x: %.3g", window.x_center);
+    std::snprintf(text[2], sizeof text[2], "Move y: %.3g", window.y_center);
+    focus(g, 4, 312);
+    for (int knob = 0; knob < 3; ++knob) {
+        const int x = knob == 0 ? 12 : knob == 1 ? 124 : 228;
+        label(g, face, text[knob], x, 203, knob == 2 ? 83 : 99, 21, 11, white, juce::Justification::centredLeft, 9);
+        g.setColour(track);
+        g.fillRect(x, 230, 80, 4);
+        g.setColour(white);
+        g.fillRect(x + std::clamp(view.graph_knobs[size_t(knob)], 0, 127) * 74 / 127, 230, 6, 4);
+    }
+}
+
+// Stock page shape: soft keys on top, y = formula, the plot, knob slots underneath.
 void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
-    label(g, face, "y =", 12, 6, 34, 26, 16, violet);
+    const bool tracing = view.trace_column >= 0;
+    soft_key(g, face, 0, tracing ? "Trace off" : "Trace", white, tracing);
+    soft_key(g, face, 1, "Reset view", white);
+    soft_key(g, face, 2, "Clear y=", view.graph_formula.empty() ? border : crimson);
+    label(g, face, "y =", 13, 40, 34, 24, 16, violet);
     if (view.graph_formula.empty())
-        label(g, face, "Type with x · Hold Shift: sin cos ( )", 48, 6, 262, 26, 13, popup_outline,
+        label(g, face, "x is the orange pad · Shift: sin cos ( )", 48, 40, 260, 24, 13, popup_outline,
               juce::Justification::centredLeft, 9);
     else
-        label(g, face, view.graph_formula, 48, 6, 262, 26, 16, view.graph_valid ? yellow : grey,
+        label(g, face, view.graph_formula, 48, 40, 260, 24, 16, view.graph_valid ? yellow : grey,
               juce::Justification::centredLeft, 9);
 
     constexpr int left = graph_left, top = graph_top, w = graph_columns, h = graph_rows;
@@ -309,14 +331,13 @@ void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calcul
     if (!view.graph_formula.empty() && !view.graph_valid)
         label(g, face, "Finish the formula", left, top, w, h, 14, grey, juce::Justification::centred);
 
-    if (view.trace_column >= 0)
-        label(g, face, view.trace_text, 12, 203, 296, 21, 13, shift_cyan, juce::Justification::centredLeft, 9);
-    else
-        label(g, face, "K1 zoom · K2 K3 move · Wheel trace", 12, 203, 296, 21, 12, grey,
-              juce::Justification::centredLeft, 9);
-    char range[48];
-    std::snprintf(range, sizeof range, "x ±%.3g", window.half_x);
-    label(g, face, range, 200, 222, 108, 16, 11, grey, juce::Justification::centredRight, 9);
+    if (tracing) {
+        g.setColour(black);
+        g.fillRect(left + w - 166, top + 1, 165, 15);
+        label(g, face, view.trace_text, left + w - 164, top + 1, 161, 15, 12, shift_cyan,
+              juce::Justification::centredRight, 9);
+    }
+    graph_footer(g, face, view);
 }
 } // namespace
 
@@ -328,11 +349,17 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
 
     const bool shift = view.page == Page::Shift;
     const bool error = view.page == Page::Error;
-    soft_key(g, face, 0, shift ? "Settings" : "Save +", error ? border : white);
-    soft_key(g, face, 1, "Save −", error ? border : white);
-    soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
-             !shift && !error && !view.saved.empty());
     const bool graph = view.mode == PadMode::Graph;
+    if (graph) {
+        soft_key(g, face, 0, "Settings", white);
+        soft_key(g, face, 1, "Reset view", white);
+        soft_key(g, face, 2, "Clear y=", view.graph_formula.empty() ? border : crimson);
+    } else {
+        soft_key(g, face, 0, shift ? "Settings" : "Save +", error ? border : white);
+        soft_key(g, face, 1, "Save −", error ? border : white);
+        soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
+                 !shift && !error && !view.saved.empty());
+    }
     const auto title = shift && graph ? "Shift · Graph · Erase = AC"
         : shift && view.scientific
         ? (view.radians ? (view.saved.empty() ? "Shift · RAD · Erase = AC" : "Shift · RAD")
@@ -373,7 +400,8 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
             label(g, face, view.result, 23, 117, 274, 74, 46, white, juce::Justification::centredRight, 18);
         }
     }
-    footer(g, face, view);
+    if (graph) graph_footer(g, face, view);
+    else footer(g, face, view);
 
     if (!view.popup_title.empty()) {
         g.setColour(juce::Colour(0x80000000));

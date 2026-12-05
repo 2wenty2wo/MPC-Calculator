@@ -101,7 +101,7 @@ Calculator also not included. Technically, it's the MPC.</sub></p>
 | Hold Shift | Sign, Root, Percent and `00` on the pads |
 | Pad Bank | Standard → Scientific → Graph → Standard. Bank A, B or C lights to show which. Switching keeps the number on screen. |
 | Hold Shift (Scientific) | sin cos tan π / ln log x² x^y / ( ) √ 1/x / ± n! e^x D/R, top row to bottom. D/R switches degrees and radians. Not in Scientific yet: inverse trig, hyperbolic functions, `%`, `00`. The mode resets to Standard on restart. |
-| Graph | The = pad types x. Hold Shift for the Scientific functions, with |x| and e in place of n! and D/R. Erase deletes, Shift + Erase clears. Wheel traces, Wheel push hides the trace, K1 zooms, K2 and K3 move the view. Trig uses radians. The formula resets on restart. |
+| Graph | The = pad types x. Hold Shift for the Scientific functions, with |x| and e in place of n! and D/R. Top buttons: Trace, Reset view, Clear y=. Erase deletes, Shift + Erase clears. Wheel moves the trace, K1 zooms, K2 and K3 move the view. Trig uses radians. The formula resets on restart. |
 | Erase / Shift+Erase | Delete / AC. After `=`, Erase twice to clear the result. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. With Shift: Settings / Save − / Forget. |
