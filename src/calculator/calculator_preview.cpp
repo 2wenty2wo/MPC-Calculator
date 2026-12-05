@@ -61,6 +61,10 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-sci"), scientific, face);
     scientific.page = CalculatorPage::Shift;
     capture(variant("-sci-shift"), scientific, face);
+    scientific.second = true; // 2nd latched: inverse trig, 10^x and Ans.
+    scientific.expression = "asin( 0.5 )";
+    scientific.result = "30";
+    capture(variant("-sci-2nd"), scientific, face);
     // y1 = x × sin(x) traced to a zero, y2 = x ÷ 2 behind it.
     using Key = Calculator::Key;
     std::array<Graph, 2> graphs;
@@ -77,6 +81,7 @@ int write_calculator_preview(const std::string& png_path) {
     }
     screen.trace_x = graphs[0].roots(screen.window, graph_columns)[3]; // π: -3π, -2π, -π, then π (0 only touches)
     screen.trace_column = 196;
+    screen.find = GraphFind::Zero;
     fill_graph_view(plot, graphs, screen);
     capture(variant("-graph"), plot, face);
     plot.page = CalculatorPage::Shift;

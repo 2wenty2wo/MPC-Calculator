@@ -21,8 +21,12 @@ public:
         // Scientific only: Standard mode ignores them.
         Sin, Cos, Tan, Pi, Ln, Log, Square, Power,
         OpenParen, CloseParen, Reciprocal, Factorial, ExpE, AngleToggle,
+        // The 2nd layer (TI-83 style): inverse trig, 10^x, and Ans, the last result.
+        ASin, ACos, ATan, TenPower, Answer,
         // Graph formulas only: the calculator ignores them.
         VariableX, Abs, Euler,
+        // Latches the 2nd layer in the app; neither the calculator nor a formula uses it.
+        Second,
     };
 
     static constexpr int tape_capacity = 20;

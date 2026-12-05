@@ -62,15 +62,16 @@ void soft_key(juce::Graphics& g, const juce::Typeface::Ptr& face, int index, con
     label(g, face, value, x + 2, 10, 82, 26, 14, filled ? black : outline, juce::Justification::centred);
 }
 
-// The font has no superscript y or x, so x^y and e^x draw a smaller, raised exponent.
+// The font has no superscript y or x, so x^y, e^x, 10^x and the inverse trig −1 draw a smaller, raised exponent.
 void key_label(juce::Graphics& g, const juce::Typeface::Ptr& face, K key, int x, int y, int w, int h,
                float size, juce::Colour colour, float minimum = 0.0f) {
-    const char* base = key == K::Power ? "x" : key == K::ExpE ? "e" : nullptr;
+    const char* base = key == K::Power ? "x" : key == K::ExpE ? "e" : key == K::TenPower ? "10"
+                     : key == K::ASin ? "sin" : key == K::ACos ? "cos" : key == K::ATan ? "tan" : nullptr;
     if (!base) {
         label(g, face, calculator_key_label(key), x, y, w, h, size, colour, juce::Justification::centred, minimum);
         return;
     }
-    const char* power = key == K::Power ? "y" : "x";
+    const char* power = key == K::Power ? "y" : key == K::ExpE || key == K::TenPower ? "x" : "−1";
     const float small = size * 0.7f;
     const auto width = [&](const char* text, float height) {
         return int(std::ceil(juce::GlyphArrangement::getStringWidth(
@@ -83,13 +84,14 @@ void key_label(juce::Graphics& g, const juce::Typeface::Ptr& face, K key, int x,
 }
 
 void pad_grid(juce::Graphics& g, const juce::Typeface::Ptr& face, PadLayout layout, bool shift, int y,
-              int row_h = 22, int box_h = 19, float font = 16, PadMode mode = PadMode::Standard) {
+              int row_h = 22, int box_h = 19, float font = 16, PadMode mode = PadMode::Standard,
+              bool second = false) {
     constexpr int pad_w = 70;
     for (int row = 0; row < 4; ++row) {
         for (int column = 0; column < 4; ++column) {
             const unsigned pad = unsigned((3 - row) * 4 + column);
             const auto key = mode_pad_key(layout, pad, mode);
-            const auto shown = shift ? shifted_pad_key(layout, pad, mode) : key;
+            const auto shown = shift ? shifted_pad_key(layout, pad, mode, second) : key;
             const bool modified = shown != key;
             const bool accent = key >= K::Equals;
             const auto normal_fill = key == K::Equals || key == K::VariableX ? orange : accent ? yellow : interior;
@@ -142,12 +144,20 @@ std::string history_label(const CalculatorView& view) {
 
 void footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
     const bool history = view.page == Page::History;
-    focus_slot(g, history ? 1 : 0);
+    const bool angle = view.scientific && !history; // Scientific: K3 sets DEG or RAD.
+    focus_slot(g, history ? 1 : view.main_knob == 2 && !angle ? 0 : view.main_knob);
     const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
     label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
     label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
     if (history)
         label(g, face, "Push to reuse", 228, 203, 86, 21, 12, white);
+    if (angle) {
+        label(g, face, view.radians ? "Angle: RAD" : "Angle: DEG", 228, 203, 83, 21, 11, white);
+        for (int half = 0; half < 2; ++half) {
+            g.setColour(half == int(view.radians) ? white : track);
+            g.fillRect(228 + half * 40, 230, 36, 4);
+        }
+    }
     for (int step = 0; step < 8; ++step) {
         g.setColour(step == view.decimals + 1 ? white : track);
         g.fillRect(12 + step * 10, 230, 8, 4);
@@ -306,7 +316,10 @@ void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calcul
     const auto& screen = view.graph;
     const int current = screen.curve;
     const bool tracing = screen.trace_column >= 0;
-    soft_key(g, face, 0, tracing ? "Trace off" : "Trace", screen.table ? border : white, tracing && !screen.table);
+    // The Trace button steps Trace, Zero, Min, Max, y1=y2, then off; lit while a trace is on.
+    constexpr const char* finds[] = {"Trace", "Zero", "Min", "Max", "y1=y2"};
+    soft_key(g, face, 0, tracing ? finds[int(screen.find)] : "Trace", screen.table ? border : white,
+             tracing && !screen.table);
     soft_key(g, face, 1, current ? "Curve y2" : "Curve y1", curve_colour[current]);
     soft_key(g, face, 2, screen.table ? "Graph" : "Table", white);
     label(g, face, std::string(curve_name[current]) + " =", 13, 40, 40, 24, 16, curve_colour[current]);
@@ -358,8 +371,8 @@ void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calcul
         const float x = float(left + screen.trace_column);
         g.setColour(shift_cyan);
         g.drawVerticalLine(int(x), float(top), float(top + h));
-        const float y = std::isnan(screen.trace_x) ? ys[size_t(screen.trace_column)] : 0.0f;
-        if (!std::isnan(y)) {
+        const double y = view.trace_y;
+        if (std::isfinite(y)) {
             g.setColour(white);
             g.fillEllipse(x - 3, float(py(y)) - 3, 6, 6);
         }
@@ -409,13 +422,17 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
         soft_key(g, face, 2, shift ? "Forget" : "Recall", shift ? crimson : view.saved.empty() || error ? border : white,
                  !shift && !error && !view.saved.empty());
     }
-    const auto title = shift && graph ? "Shift · Graph · Erase = AC"
+    std::string title = shift && graph ? "Shift · Graph · Erase = AC"
         : shift && view.scientific
         ? (view.radians ? (view.saved.empty() ? "Shift · RAD · Erase = AC" : "Shift · RAD")
                         : (view.saved.empty() ? "Shift · DEG · Erase = AC" : "Shift · DEG"))
         : shift ? (view.saved.empty() ? "Shift held · Erase = AC" : "Shift · Erase = AC")
         : view.page == Page::History ? history_label(view)
         : view.scientific ? (view.radians ? "Scientific · RAD" : "Scientific · DEG") : "Calculator";
+    if (view.second && view.mode != PadMode::Standard && view.page != Page::History) {
+        if (!shift) title += " · 2nd";
+        else title = graph || view.saved.empty() ? "Shift · 2nd · Erase = AC" : "Shift · 2nd";
+    }
     const int title_w = shift && (graph || view.saved.empty()) ? 294 : 174;
     label(g, face, title, 13, 50, title_w, 20, 16,
           shift ? shift_cyan : view.scientific && view.page != Page::History ? violet : yellow);
@@ -435,7 +452,7 @@ void draw_calculator_page(juce::Graphics& g, juce::Typeface::Ptr face, const Cal
             label(g, face, view.expression, 21, 76, 163, 27, 13, yellow, juce::Justification::centredLeft, 9);
             label(g, face, view.result, 188, 76, 110, 27, 18, white, juce::Justification::centredRight, 9);
         }
-        pad_grid(g, face, view.settings.layout, true, 107, 22, 19, 16, view.mode);
+        pad_grid(g, face, view.settings.layout, true, 107, 22, 19, 16, view.mode, view.second);
     } else {
         box(g, 14, 82, 292, 33, interior, error ? crimson : amber);
         label(g, face, view.expression, 23, 82, 274, 33, 15, yellow, juce::Justification::centredRight, 10);

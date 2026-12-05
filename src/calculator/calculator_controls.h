@@ -30,10 +30,11 @@ inline constexpr Calculator::Key shifted_calculator_key(Calculator::Key key) {
 }
 
 // Scientific mode's Shift layer, by physical pad (0 = bottom left), in both layouts.
+// 2nd (pad 3) puts the next Shift press on the 2nd layer, like the TI-83's 2nd key. K3 sets DEG/RAD.
 inline constexpr Calculator::Key scientific_pad_key(unsigned pad) {
     using K = Calculator::Key;
     constexpr std::array<K, 16> keys {
-        K::Sign, K::Factorial, K::ExpE, K::AngleToggle,
+        K::Sign, K::Factorial, K::ExpE, K::Second,
         K::OpenParen, K::CloseParen, K::Sqrt, K::Reciprocal,
         K::Ln, K::Log, K::Square, K::Power,
         K::Sin, K::Cos, K::Tan, K::Pi,
@@ -50,23 +51,37 @@ inline constexpr Calculator::Key mode_pad_key(PadLayout layout, unsigned pad, Pa
     return mode == PadMode::Graph && key == Calculator::Key::Equals ? Calculator::Key::VariableX : key;
 }
 
-// Graph's Shift layer is Scientific's with |x| for n! and the constant e for D/R (graphs use radians).
-inline constexpr Calculator::Key shifted_pad_key(PadLayout layout, unsigned pad, PadMode mode) {
+// The 2nd layer: inverse trig, 10^x for log, and Ans (the TI-83 puts it on 2nd + (−)).
+inline constexpr Calculator::Key second_key(Calculator::Key key) {
+    using K = Calculator::Key;
+    switch (key) {
+    case K::Sin: return K::ASin;
+    case K::Cos: return K::ACos;
+    case K::Tan: return K::ATan;
+    case K::Log: return K::TenPower;
+    case K::Sign: return K::Answer;
+    default: return key;
+    }
+}
+
+// Graph's Shift layer is Scientific's with e for ± (− already negates) and |x| for n!.
+// second: the 2nd key is latched.
+inline constexpr Calculator::Key shifted_pad_key(PadLayout layout, unsigned pad, PadMode mode, bool second = false) {
     using K = Calculator::Key;
     if (mode == PadMode::Standard) return shifted_calculator_key(calculator_pad_key(layout, pad));
-    const auto key = scientific_pad_key(pad);
-    if (mode == PadMode::Graph && key == K::Factorial) return K::Abs;
-    if (mode == PadMode::Graph && key == K::AngleToggle) return K::Euler;
-    return key;
+    auto key = scientific_pad_key(pad);
+    if (mode == PadMode::Graph && key == K::Sign) key = K::Euler;
+    if (mode == PadMode::Graph && key == K::Factorial) key = K::Abs;
+    return second ? second_key(key) : key;
 }
 
 inline const char* calculator_key_label(Calculator::Key key) {
     using K = Calculator::Key;
     constexpr const char* labels[] = {"0","1","2","3","4","5","6","7","8","9",
         ".","=","+","−","×","÷","%","±","√","00"};
-    // Text fallbacks: the screen draws x^y and e^x as real superscripts (calculator_page.cpp).
+    // Text fallbacks: the screen draws x^y, e^x, 10^x and ^-1 as real superscripts (calculator_page.cpp).
     constexpr const char* scientific[] = {"sin","cos","tan","π","ln","log","x²","x^y",
-        "(",")","1/x","n!","e^x","D/R","x","|x|","e"};
+        "(",")","1/x","n!","e^x","D/R","sin^-1","cos^-1","tan^-1","10^x","Ans","x","|x|","e","2nd"};
     if (key <= K::DoubleZero) return labels[unsigned(key)];
     if (key >= K::Sin) return scientific[unsigned(key) - unsigned(K::Sin)];
     return "";

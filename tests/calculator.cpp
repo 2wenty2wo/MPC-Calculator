@@ -427,7 +427,7 @@ static void scientific_mode_maths() {
     tap(c, {Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals});
     num(c, "20", "standard keeps immediate execution");
     const auto before = shown(c);
-    for (unsigned key = unsigned(Key::Sin); key <= unsigned(Key::AngleToggle); ++key) c.press(Key(key));
+    for (unsigned key = unsigned(Key::Sin); key <= unsigned(Key::Answer); ++key) c.press(Key(key));
     assert(shown(c) == before && !c.scientific());
     c.set_scientific(true);
     assert(c.scientific() && !c.radians());
@@ -564,6 +564,25 @@ static int mpc_pad(Key key);
 static void type_app(CalculatorApp& app, const char* digits);
 static void press_equals(CalculatorApp& app);
 
+// The 2nd layer: inverse trig, 10^x and Ans.
+static void second_layer_and_answer() {
+    Calculator c;
+    c.set_scientific(true);
+    tap(c, {Key::D1, Key::ASin});
+    num(c, "90", "sin⁻¹ 1 in degrees");
+    assert(std::string(c.expression()).find("asin") != std::string::npos); // shown in the expression
+    tap(c, {Key::AllClear, Key::D2, Key::TenPower});
+    num(c, "100", "10^2");
+    tap(c, {Key::AllClear, Key::Answer});
+    num(c, "0", "no answer yet: Ans does nothing");
+    tap(c, {Key::D3, Key::Add, Key::D4, Key::Equals, Key::AllClear, Key::D2, Key::Mul, Key::Answer, Key::Equals});
+    num(c, "14", "2 × Ans");
+    c.press(Key::Undo);
+    num(c, "7", "undo replays Ans with the value it had");
+    tap(c, {Key::D1, Key::Div, Key::D0, Key::Equals, Key::Answer});
+    num(c, "14", "Ans starts fresh after an error");
+}
+
 static void graph_formulas() {
     auto typed = [](std::initializer_list<Key> keys) {
         auto graph = std::make_unique<Graph>();
@@ -592,15 +611,21 @@ static void graph_formulas() {
     g->press(Key::AllClear);
     assert(g->formula().empty() && !g->valid());
     assert(typed({Key::D0})->roots({10, 0, 0}, 300).empty()); // y = 0 is flat, not 300 zeros
-    g = typed({Key::VariableX, Key::Sign}); // ± negates the whole formula
-    assert(g->formula() == "−(x)" && g->at(2) == -2);
-    g->press(Key::Sign);
-    assert(g->formula() == "x" && g->at(2) == 2);
-    g->press(Key::Sign);
-    g->press(Key::Backspace); // erasing the last token drops the negation too: no stray −()
-    assert(g->formula().empty() && !g->valid());
-    g->press(Key::Sign);
-    assert(g->formula().empty()); // nothing to negate
+    {
+        const auto f = [](double x) { return std::sin(x); };
+        const auto peaks = graph_extrema(f, {10, 0, 0}, 300, true), dips = graph_extrema(f, {10, 0, 0}, 300, false);
+        assert(peaks.size() == 3 && std::abs(peaks[1] - M_PI / 2) < 1e-6 && dips.size() == 3);
+        assert(graph_extrema([](double x) { return std::tan(x); }, {10, 0, 0}, 300, true).empty()); // poles are no peaks
+        assert(graph_extrema([](double x) { return 1 / x; }, {10, 0, 0}, 300, false).empty());
+        assert(graph_extrema([](double) { return 3.0; }, {10, 0, 0}, 300, true).empty());
+        const auto cross = graph_roots([](double x) { return x * x - (x + 2); }, {10, 0, 0}, 300); // x² = x + 2
+        assert(cross.size() == 2 && std::abs(cross[0] + 1) < 1e-9 && std::abs(cross[1] - 2) < 1e-9);
+    }
+    g = typed({Key::ASin, Key::VariableX}); // the 2nd layer reaches formulas too
+    assert(g->formula() == "asin(x" && std::abs(g->at(1) - M_PI / 2) < 1e-12);
+    g = typed({Key::D2, Key::TenPower, Key::VariableX});
+    assert(g->formula() == "2×10^(x" && std::abs(g->at(1) - 20) < 1e-12);
+    assert(typed({Key::VariableX, Key::Sign})->formula() == "x"); // ± is not a Graph key
     assert(typed({Key::D2, Key::Reciprocal, Key::VariableX})->formula() == "2×1/(x"); // not "21/(x"
     assert(typed({Key::VariableX, Key::Square, Key::D2})->formula() == "x²×2");
     g = typed({Key::Reciprocal, Key::VariableX}); // a pole changes sign but is no zero
@@ -666,9 +691,22 @@ static void pad_bank_switches_to_scientific() {
                shifted_pad_key(PadLayout::Calculator, index, PadMode::Scientific));
         assert(*calculator_key_label(scientific_pad_key(index)));
     }
+    // 2nd (Shift pad 3) puts the next Shift press on the 2nd layer: sin becomes sin⁻¹.
     button(app, SurfaceButton::Shift);
-    pad(app, 3); // D/R
+    pad(app, 3);
+    assert(app.view().second);
+    pad(app, 12);
     button(app, SurfaceButton::Shift, false);
+    view = app.view();
+    assert(view.result == "30" && !view.second);
+    // K3 sets the angle (left half DEG, right half RAD) and takes the footer bracket.
+    control(app, SurfaceControl::K3, 0, 127);
+    assert(app.view().radians && app.view().main_knob == 2);
+    control(app, SurfaceControl::K3, 0, 100);
+    assert(app.view().radians);
+    control(app, SurfaceControl::K3, 0, 0);
+    assert(!app.view().radians);
+    control(app, SurfaceControl::K3, 0, 127);
     assert(app.view().radians);
     button(app, SurfaceButton::PadBank);
     // Bank C graphs. The X pad replaces =; the calculator keeps its value underneath.
@@ -691,6 +729,14 @@ static void pad_bank_switches_to_scientific() {
     control(app, SurfaceControl::Wheel, 1);
     view = app.view();
     assert(std::isnan(view.graph.trace_x) && view.trace_text.find("y=") != std::string::npos);
+    // The Trace button steps on from Zero: Min jumps to the bottom of x×x−4, Max and y1=y2 find nothing.
+    button(app, SurfaceButton::TopLeft);
+    view = app.view();
+    assert(view.graph.find == GraphFind::Min && view.graph.trace_x == 0 && view.trace_text == "Min x=0 y=-4");
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().graph.find == GraphFind::Max && app.view().popup_title == "Maximum");
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().graph.find == GraphFind::Cross && app.view().popup_body == "Type both y1 and y2 first.");
     button(app, SurfaceButton::TopLeft); // Trace off
     assert(app.view().graph.trace_column < 0);
     control(app, SurfaceControl::K1, 0, 85);
@@ -749,14 +795,14 @@ static void pad_bank_switches_to_scientific() {
     button(app, SurfaceButton::Shift);
     assert(app.view().page == CalculatorPage::Shift);
     pad(app, 1); // |x| replaces n!
-    pad(app, 3); // e replaces D/R
+    pad(app, 0); // e replaces ±
     assert(app.view().graph_formula[0] == "x×x−abs(e");
     button(app, SurfaceButton::Erase); // Shift + Erase clears
     button(app, SurfaceButton::Shift, false);
-    assert(app.view().graph_formula[0].empty() && app.view().result == "0.5");
+    assert(app.view().graph_formula[0].empty() && app.view().result == "30");
     button(app, SurfaceButton::PadBank);
     view = app.view();
-    assert(!view.scientific && view.result == "0.5");
+    assert(!view.scientific && view.result == "30");
     assert(pad_bank_light() <= 0);
     button(app, SurfaceButton::Shift);
     pad(app, 6); // 7: in Standard, Shift leaves digits alone
@@ -1734,6 +1780,7 @@ int main(int argc, char** argv) {
         {"scientific_angle_undo", scientific_angle_and_undo},
         {"pad_bank_scientific", pad_bank_switches_to_scientific},
         {"graph_formulas", graph_formulas},
+        {"second_layer_answer", second_layer_and_answer},
         {"graph_shift_hidden_state", graph_shift_ignores_hidden_calculator_state},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},

@@ -22,7 +22,8 @@ const Token* token(K key) {
         sin {"sin(", "sin("}, cos {"cos(", "cos("}, tan {"tan(", "tan("}, pi {"π", "pi"},
         ln {"ln(", "ln("}, log {"log(", "log10("}, square {"²", "^2"}, power {"^", "^"},
         open {"(", "("}, close {")", ")"}, reciprocal {"1/(", "1/("}, factorial {"!(", "fac("},
-        exp {"e^(", "exp("}, x {"x", "x"}, abs {"abs(", "abs("}, e {"e", "e"};
+        exp {"e^(", "exp("}, x {"x", "x"}, abs {"abs(", "abs("}, e {"e", "e"},
+        asin {"asin(", "asin("}, acos {"acos(", "acos("}, atan {"atan(", "atan("}, pow10 {"10^(", "10^("};
     if (key <= K::D9) return &digits[unsigned(key)];
     switch (key) {
     case K::Dot: return &dot;
@@ -48,6 +49,10 @@ const Token* token(K key) {
     case K::VariableX: return &x;
     case K::Abs: return &abs;
     case K::Euler: return &e;
+    case K::ASin: return &asin;
+    case K::ACos: return &acos;
+    case K::ATan: return &atan;
+    case K::TenPower: return &pow10;
     default: return nullptr;
     }
 }
@@ -61,7 +66,7 @@ bool ends_value(K key) {
 bool starts_value(K key) {
     return key == K::VariableX || key == K::Pi || key == K::Euler || key == K::OpenParen ||
            key == K::Sqrt || key == K::Reciprocal || key == K::Abs || (key >= K::Sin && key <= K::Log) ||
-           key == K::Factorial || key == K::ExpE;
+           key == K::Factorial || key == K::ExpE || (key >= K::ASin && key <= K::TenPower);
 }
 } // namespace
 
@@ -72,16 +77,11 @@ Graph::~Graph() {
 }
 
 void Graph::press(Calculator::Key key) {
-    if (key == K::Sign) {
-        if (tokens_.empty()) return; // Nothing to negate yet.
-        negated_ = !negated_; // ± negates the whole formula: y = −(…).
-    } else if (key == K::Backspace) {
+    if (key == K::Backspace) {
         if (tokens_.empty()) return;
         tokens_.pop_back();
-        if (tokens_.empty()) negated_ = false;
     } else if (key == K::AllClear) {
         tokens_.clear();
-        negated_ = false;
     } else if (token(key)) {
         tokens_.push_back(key);
     } else {
@@ -97,7 +97,7 @@ void Graph::rebuild() {
     for (size_t i = 0; i < tokens_.size(); ++i) {
         const auto key = tokens_[i];
         const auto* part = token(key);
-        const bool reads_as_digits = digit(key) || key == K::Reciprocal; // 2 then 1/x is not "21/x".
+        const bool reads_as_digits = digit(key) || key == K::Reciprocal || key == K::TenPower; // not "21/x"
         if (i && ((ends_value(tokens_[i - 1]) && starts_value(key)) ||
                   (digit(key) && ends_value(tokens_[i - 1]) && !digit(tokens_[i - 1])))) {
             expression_ += '*';
@@ -108,10 +108,6 @@ void Graph::rebuild() {
         for (const char* c = part->parsed; *c; ++c) open += *c == '(' ? 1 : *c == ')' ? -1 : 0;
     }
     expression_.append(size_t(std::max(open, 0)), ')');
-    if (negated_) {
-        formula_ = "−(" + formula_ + ")";
-        expression_ = "-(" + expression_ + ")";
-    }
 
     te_free(static_cast<te_expr*>(compiled_));
     compiled_ = nullptr;
@@ -137,9 +133,9 @@ std::vector<float> Graph::sample(const GraphWindow& window, int columns) const {
     return ys;
 }
 
-std::vector<double> Graph::roots(const GraphWindow& window, int columns) const {
+std::vector<double> graph_roots(const std::function<double(double)>& at, const GraphWindow& window, int columns) {
     std::vector<double> found;
-    if (!compiled_ || columns < 2) return found;
+    if (columns < 2) return found;
     std::vector<double> xs(static_cast<size_t>(columns)), ys(static_cast<size_t>(columns));
     for (int column = 0; column < columns; ++column) {
         xs[size_t(column)] = graph_column_x(window, column, columns);
@@ -163,6 +159,39 @@ std::vector<double> Graph::roots(const GraphWindow& window, int columns) const {
         const double x = (lo + hi) / 2;
         // A sign change across a pole (1/x, tan) bisects to a huge value, not a zero.
         if (std::abs(at(x)) < 1e-6) found.push_back(std::abs(x) < 1e-12 * window.half_x ? 0 : x);
+    }
+    return found;
+}
+
+std::vector<double> graph_extrema(const std::function<double(double)>& f, const GraphWindow& window, int columns,
+                                  bool maximum) {
+    std::vector<double> found;
+    if (columns < 3) return found;
+    const double sign = maximum ? 1 : -1; // A minimum of f is a maximum of −f.
+    const auto g = [&](double x) { return sign * f(x); };
+    std::vector<double> xs(static_cast<size_t>(columns)), ys(static_cast<size_t>(columns));
+    for (int column = 0; column < columns; ++column) {
+        xs[size_t(column)] = graph_column_x(window, column, columns);
+        ys[size_t(column)] = g(xs[size_t(column)]);
+    }
+    for (size_t c = 1; c + 1 < xs.size(); ++c) {
+        const double left = ys[c - 1], mid = ys[c], right = ys[c + 1];
+        // Strict on the left, so a flat top counts once and a constant counts never.
+        if (!std::isfinite(left) || !std::isfinite(mid) || !std::isfinite(right) || !(mid > left && mid >= right))
+            continue;
+        double lo = xs[c - 1], hi = xs[c + 1];
+        for (int step = 0; step < 100; ++step) { // Ternary search: the peak sits between the neighbours.
+            const double m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
+            if (g(m1) < g(m2)) lo = m1; else hi = m2;
+        }
+        const double x = (lo + hi) / 2, top = g(x);
+        // A pole (tan, 1/x) also looks like a peak between samples; the search then runs off to ±∞.
+        const double spread = (mid - left) + (mid - right);
+        if (std::isfinite(top) && top >= mid - 1e-9 * (1 + std::abs(mid)) && top - mid <= spread) {
+            // A flat top only pins x to about 8 digits; round to that so 0 reads 0, not 1e-09.
+            const double grain = window.half_x * 1e-7;
+            found.push_back(std::round(x / grain) * grain + 0.0);
+        }
     }
     return found;
 }

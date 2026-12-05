@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "calculator/calculator.h"
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,13 @@ struct GraphWindow {
 inline double graph_column_x(const GraphWindow& window, int column, int columns) {
     return window.x_center - window.half_x + 2 * window.half_x * column / (columns - 1);
 }
+
+// Searches over any y(x) across the window's plot columns, left to right. Roots bisect each sign change
+// and skip poles. Extrema refine each sampled peak (maximum) or dip and skip pole jumps.
+// ponytail: a zero that only touches (x²) has no sign change and is missed; use graph_extrema for it.
+std::vector<double> graph_roots(const std::function<double(double)>& f, const GraphWindow& window, int columns);
+std::vector<double> graph_extrema(const std::function<double(double)>& f, const GraphWindow& window, int columns,
+                                  bool maximum);
 
 // A y = f(x) formula typed on the pads, evaluated with tinyexpr in doubles:
 // plotting needs a few hundred fast points, not CalcManager's exact rationals.
@@ -32,15 +40,13 @@ public:
     double at(double x) const; // NaN when the formula is invalid or undefined at x
     // One y per column across the window; NaN where undefined or not finite.
     std::vector<float> sample(const GraphWindow& window, int columns) const;
-    // Where the curve crosses zero inside the window, left to right. Scans the same columns as
-    // sample, then bisects each sign change. ponytail: a zero that only touches (x²) has no sign
-    // change and is missed; add a minimum search if that matters.
-    std::vector<double> roots(const GraphWindow& window, int columns) const;
+    std::vector<double> roots(const GraphWindow& window, int columns) const {
+        return graph_roots([this](double x) { return at(x); }, window, columns);
+    }
 
 private:
     void rebuild();
     std::vector<Calculator::Key> tokens_;
-    bool negated_ = false;
     std::string formula_, expression_;
     mutable double x_ = 0;
     void* compiled_ = nullptr; // te_expr*, owned

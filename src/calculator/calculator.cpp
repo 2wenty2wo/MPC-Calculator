@@ -73,6 +73,9 @@ public:
             {L"48", L"("}, {L"49", L")"},
             {L"67", L"sin"}, {L"68", L"cos"}, {L"69", L"tan"},
             {L"73", L"sin"}, {L"74", L"cos"}, {L"75", L"tan"},
+            // Inverse trig (2nd layer), the same in DEG and RAD; 10^x has two ids. The font has no ⁻, so asin, not sin⁻¹.
+            {L"70", L"asin"}, {L"71", L"acos"}, {L"72", L"atan"},
+            {L"76", L"asin"}, {L"77", L"acos"}, {L"78", L"atan"}, {L"37", L"10^"}, {L"89", L"10^"},
             {L"88", L"e^"}, {L"91", L"sqr"}, {L"94", L"fact"}, {L"95", L"1/"},
             {SIDS_DIVIDEBYZERO, L"Cannot divide by 0"}, {SIDS_DOMAIN, L"Cannot find that root"},
             {SIDS_UNDEFINED, L"Cannot divide by 0"}, {SIDS_POS_INFINITY, L"Number is too large"},
@@ -161,6 +164,10 @@ Command to_command(Calculator::Key key) {
     case K::Reciprocal: return Command::CommandREC;
     case K::Factorial: return Command::CommandFAC;
     case K::ExpE: return Command::CommandPOWE;
+    case K::ASin: return Command::CommandASIN;
+    case K::ACos: return Command::CommandACOS;
+    case K::ATan: return Command::CommandATAN;
+    case K::TenPower: return Command::CommandPOW10;
     default: return Command::CommandNULL;
     }
 }
@@ -196,6 +203,7 @@ struct Calculator::Impl {
         Key key;
         std::optional<Value> tape_recall;
         std::optional<Memory> memory_before;
+        std::optional<Value> answer; // Ans: the value it stood for when pressed, so replay matches.
     };
     struct TapeEntry {
         std::string display;
@@ -210,6 +218,7 @@ struct Calculator::Impl {
     std::vector<Edit> edits, redo;
     Memory memory_at_clear;
     std::optional<Value> value_at_clear; // The number a mode switch kept: the start, not an edit.
+    std::optional<Value> last_answer; // Ans. Survives AC and mode switches, as on a TI-83.
     bool replayable = true;
 
     void apply(const Edit& edit) {
@@ -223,9 +232,14 @@ struct Calculator::Impl {
         if (engine->display.is_error) {
             manager.SendCommand(Command::CommandCLEAR);
             if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero &&
-                edit.key != Key::MemRecall && edit.key != Key::Pi && edit.key != Key::OpenParen && edit.key != Key::AngleToggle) return;
+                edit.key != Key::MemRecall && edit.key != Key::Pi && edit.key != Key::OpenParen &&
+                edit.key != Key::AngleToggle && edit.key != Key::Answer) return;
         }
         if (edit.memory_before) manager.SetMemoryValues(*edit.memory_before);
+        if (edit.answer) {
+            manager.RecallValue(*edit.answer);
+            return;
+        }
         switch (edit.key) {
         case Key::DoubleZero:
             manager.SendCommand(Command::Command0);
@@ -279,6 +293,7 @@ struct Calculator::Impl {
             auto expression = narrow(latest.expression);
             if (!scientific) strip_brackets(expression);
             tape.push_back({narrow(latest.result), std::move(expression), engine->manager.CurrentValue()});
+            last_answer = engine->manager.CurrentValue();
         }
 
         redo.clear();
@@ -324,10 +339,10 @@ struct Calculator::Impl {
         replayable = true;
         if (typing) {
             for (wchar_t ch : shown) {
-                if (ch >= L'0' && ch <= L'9') record({Key(unsigned(Key::D0) + unsigned(ch - L'0')), std::nullopt, std::nullopt});
-                else if (ch == L'.') record({Key::Dot, std::nullopt, std::nullopt});
+                if (ch >= L'0' && ch <= L'9') record({Key(unsigned(Key::D0) + unsigned(ch - L'0')), std::nullopt, std::nullopt, std::nullopt});
+                else if (ch == L'.') record({Key::Dot, std::nullopt, std::nullopt, std::nullopt});
             }
-            if (!shown.empty() && shown.front() == L'-') record({Key::Sign, std::nullopt, std::nullopt});
+            if (!shown.empty() && shown.front() == L'-') record({Key::Sign, std::nullopt, std::nullopt, std::nullopt});
         } else if (keep && !recording && !(value == Value(0))) {
             value_at_clear = value;
             engine->manager.RecallValue(value);
@@ -421,9 +436,15 @@ void Calculator::press(Key key) {
         state.clear();
     } else {
         const bool recovering = state.engine->display.is_error;
-        Impl::Edit edit {key, std::nullopt, std::nullopt};
+        Impl::Edit edit {key, std::nullopt, std::nullopt, std::nullopt};
         if (recall_tape) {
             edit.tape_recall = state.tape[size_t(tape_index_)].value;
+        } else if (key == K::Answer) {
+            if (!state.last_answer) {
+                refresh_from_engine();
+                return;
+            }
+            edit.answer = state.last_answer;
         } else if (key == K::MemRecall ||
                    (!recovering && (key == K::MemPlus || key == K::MemMinus || key == K::MemClear))) {
             const auto& memory = state.engine->manager.MemoryValues();
