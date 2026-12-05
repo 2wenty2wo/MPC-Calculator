@@ -12,3 +12,15 @@ ts	id	event	commit	hash	note	result
 2026-12-05T13:41:31Z	undo-replay	run	23dd170	bef83a018d48075f	exit 0, 13.1 s	holds
 2026-12-05T13:41:45Z	pad-bank	run	23dd170	bad1561424fc9018	exit 0, 9.9 s	holds
 2026-12-05T13:42:02Z	pad-bank	run	23dd170	bad1561424fc9018	exit 0, 9.8 s	holds
+2026-12-05T13:53:33Z	standard-unchanged	run	ffe89cd	feaefe8714335fa5	exit 0, 44.4 s	holds
+2026-12-05T13:54:18Z	scientific-results	run	ffe89cd	1337adb46f9e3151	exit 0, 10.9 s	holds
+2026-12-05T13:54:29Z	undo-replay	run	ffe89cd	519e2e4d53f8301a	exit 0, 12.1 s	holds
+2026-12-05T13:54:42Z	pad-bank	run	ffe89cd	0b5b981a7b4dcf96	exit 0, 10.7 s	holds
+2026-12-05T13:54:56Z	undo-replay	sync	ffe89cd	519e2e4d53f8301a	re-read after ffe89cd: digit cap, AngleToggle on error	holds
+2026-12-05T13:55:00Z	standard-unchanged	sync	ffe89cd	feaefe8714335fa5	re-read after ffe89cd: digit cap, AngleToggle on error, LED colour, bank-light asserts	holds
+2026-12-05T13:55:00Z	scientific-results	sync	ffe89cd	1337adb46f9e3151	re-read after ffe89cd: digit cap, AngleToggle on error, LED colour, bank-light asserts	holds
+2026-12-05T13:55:01Z	pad-bank	sync	ffe89cd	0b5b981a7b4dcf96	re-read after ffe89cd: digit cap, AngleToggle on error, LED colour, bank-light asserts	holds
+2026-12-05T13:55:01Z	standard-unchanged	run	ffe89cd	feaefe8714335fa5	exit 0, 43.8 s	holds
+2026-12-05T13:55:45Z	scientific-results	run	ffe89cd	1337adb46f9e3151	exit 0, 10.8 s	holds
+2026-12-05T13:55:56Z	undo-replay	run	ffe89cd	519e2e4d53f8301a	exit 0, 12.7 s	holds
+2026-12-05T13:56:09Z	pad-bank	run	ffe89cd	0b5b981a7b4dcf96	exit 0, 14.9 s	holds
