@@ -204,15 +204,7 @@ void settings_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Cal
     }
     label(g, face, std::string(layout) + " pads", 14, 112, 150, 16, 12, yellow);
     label(g, face, "K1–K3 or −/+ to change", 140, 112, 166, 16, 11, grey, juce::Justification::centredRight);
-    pad_grid(g, face, view.settings.layout, false, 128, 18, 16, 14);
-    focus_slot(g, view.settings_row);
-    label(g, face, std::string("Layout: ") + layout, 12, 203, 99, 21, 11, white, juce::Justification::centredLeft, 9);
-    label(g, face, std::string("Click: ") + values[1], 124, 203, 91, 21, 11, white, juce::Justification::centredLeft, 9);
-    label(g, face, std::string("Bright: ") + values[2], 228, 203, 83, 21, 11, white, juce::Justification::centredLeft, 9);
-    for (int x : {12, 124, 228}) {
-        g.setColour(white);
-        g.fillRect(x, 230, 76, 4);
-    }
+    pad_grid(g, face, view.settings.layout, false, 130, 27, 24, 16);
 }
 
 void power_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
