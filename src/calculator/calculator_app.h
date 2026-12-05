@@ -54,6 +54,7 @@ struct CalculatorView {
     int trace_column = -1;
     std::string trace_text;
     std::array<int, 3> graph_knobs {64, 64, 64}; // K1 zoom, K2 move x, K3 move y (0–127)
+    int graph_knob = 0; // Last knob used: its footer slot gets the focus bracket.
     int settings_row = 0, power_row = 0;
     std::string popup_title, popup_body;
 };
@@ -95,6 +96,7 @@ private:
     GraphWindow graph_window;
     int trace_column = -1;
     std::array<int, 3> graph_knobs {64, 64, 64};
+    int graph_knob = 0;
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;

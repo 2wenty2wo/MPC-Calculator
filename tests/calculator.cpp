@@ -644,6 +644,8 @@ static void pad_bank_switches_to_scientific() {
     assert(app.view().trace_column < 0);
     control(app, SurfaceControl::K1, 0, 85);
     assert(app.view().graph_window.half_x == 20 && app.view().graph_knobs[0] == 85);
+    control(app, SurfaceControl::K3, 0, 64);
+    assert(app.view().graph_knob == 2); // the footer bracket follows the last knob
     button(app, SurfaceButton::TopMiddle); // Reset view
     assert(app.view().graph_window.half_x == 10 && app.view().graph_knobs[0] == 64);
     button(app, SurfaceButton::Erase);
@@ -1497,7 +1499,8 @@ static void settings_knobs_set_each_row() {
     assert(!app.view().settings.click);
     control(app, SurfaceControl::K3, 0, 127);
     assert(app.view().settings.brightness == CalculatorSettings::Brightness::Bright);
-    control(app, SurfaceControl::Wheel, 1);
+    assert(app.view().settings_row == 2); // the knob moves the highlight and the footer bracket
+    control(app, SurfaceControl::Wheel, -1);
     button(app, SurfaceButton::Plus);
     assert(app.view().settings.click);
 }

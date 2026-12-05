@@ -167,6 +167,7 @@ void CalculatorApp::handle_pad(unsigned pad) {
 
 void CalculatorApp::change_setting(int value, bool absolute, int row) {
     if (row < 0) row = settings_row;
+    settings_row = row; // A knob selects its row, so the row highlight and the footer bracket agree.
     const int values = row == 2 ? 3 : 2;
     const int old = row == 0 ? int(settings.layout)
                   : row == 1 ? int(settings.click) : int(settings.brightness);
@@ -274,12 +275,14 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         if (is_control(input, SurfaceControl::Wheel) && input.delta)
             trace_column = trace_column < 0 ? graph_columns / 2
                          : std::clamp(trace_column + 2 * input.delta, 0, graph_columns - 1);
-        else if (is_control(input, SurfaceControl::K1))
-            graph_knobs[0] = input.value, graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
-        else if (is_control(input, SurfaceControl::K2))
-            graph_knobs[1] = input.value, graph_window.x_center = centre * graph_window.half_x;
-        else if (is_control(input, SurfaceControl::K3))
-            graph_knobs[2] = input.value, graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
+        else if (const int knob = is_control(input, SurfaceControl::K1) ? 0 : is_control(input, SurfaceControl::K2) ? 1
+                                : is_control(input, SurfaceControl::K3) ? 2 : -1; knob >= 0) {
+            graph_knob = knob;
+            graph_knobs[size_t(knob)] = input.value;
+            if (knob == 0) graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
+            else if (knob == 1) graph_window.x_center = centre * graph_window.half_x;
+            else graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
+        }
         return;
     }
     if (is_control(input, SurfaceControl::Wheel) && input.delta) {
@@ -508,6 +511,7 @@ CalculatorView CalculatorApp::view() {
     view.mode = pad_mode();
     if (graphing) fill_graph_view(view, graph, graph_window, trace_column);
     view.graph_knobs = graph_knobs;
+    view.graph_knob = graph_knob;
     view.result = calc.result();
     view.expression = calc.expression();
     view.saved = calc.saved_number();

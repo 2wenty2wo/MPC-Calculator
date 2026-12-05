@@ -127,6 +127,13 @@ void focus(juce::Graphics& g, int x, int w) {
     g.fillRect(x + w - 1, 202, 1, 15);
 }
 
+// The bracket over one footer slot marks the knob last used (K1, K2 or K3). Never more than one slot.
+void focus_slot(juce::Graphics& g, int slot) {
+    if (slot == 0) focus(g, 4, 108);
+    else if (slot == 1) focus(g, 116, 100);
+    else focus(g, 220, 96);
+}
+
 std::string history_label(const CalculatorView& view) {
     if (view.page == Page::History)
         return "History " + std::to_string(view.history_index + 1) + " of " + std::to_string(view.history_count);
@@ -135,7 +142,7 @@ std::string history_label(const CalculatorView& view) {
 
 void footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const CalculatorView& view) {
     const bool history = view.page == Page::History;
-    focus(g, history ? 116 : 4, history ? 100 : 108);
+    focus_slot(g, history ? 1 : 0);
     const auto decimals = view.decimals < 0 ? "Auto" : std::to_string(view.decimals);
     label(g, face, "Decimals: " + decimals, 12, 203, 99, 21, 11, white);
     label(g, face, history_label(view), 124, 203, 91, 21, 11, history ? blue : white, juce::Justification::centredLeft, 9);
@@ -198,7 +205,7 @@ void settings_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Cal
     label(g, face, std::string(layout) + " pads", 14, 112, 150, 16, 12, yellow);
     label(g, face, "K1–K3 or −/+ to change", 140, 112, 166, 16, 11, grey, juce::Justification::centredRight);
     pad_grid(g, face, view.settings.layout, false, 128, 18, 16, 14);
-    focus(g, 4, 312);
+    focus_slot(g, view.settings_row);
     label(g, face, std::string("Layout: ") + layout, 12, 203, 99, 21, 11, white, juce::Justification::centredLeft, 9);
     label(g, face, std::string("Click: ") + values[1], 124, 203, 91, 21, 11, white, juce::Justification::centredLeft, 9);
     label(g, face, std::string("Bright: ") + values[2], 228, 203, 83, 21, 11, white, juce::Justification::centredLeft, 9);
@@ -266,7 +273,7 @@ void graph_footer(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calc
     std::snprintf(text[0], sizeof text[0], "Zoom: ±%.3g", window.half_x);
     std::snprintf(text[1], sizeof text[1], "Move x: %.3g", window.x_center);
     std::snprintf(text[2], sizeof text[2], "Move y: %.3g", window.y_center);
-    focus(g, 4, 312);
+    focus_slot(g, view.graph_knob);
     for (int knob = 0; knob < 3; ++knob) {
         const int x = knob == 0 ? 12 : knob == 1 ? 124 : 228;
         label(g, face, text[knob], x, 203, knob == 2 ? 83 : 99, 21, 11, white, juce::Justification::centredLeft, 9);
