@@ -419,7 +419,6 @@ void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
         const auto colour = shifted && shifted_pad_key(current.layout, pad, scientific) != key
                               ? led_colour::rgb(0.3f, 0.85f, 1.0f, level)
                           : key == K::Equals ? led_colour::rgb(1.0f, 0.35f, 0.05f, level)
-                          : key >= K::Add && scientific ? led_colour::rgb(0.65f, 0.3f, 1.0f, level)
                           : key >= K::Add ? led_colour::rgb(1.0f, 0.55f, 0.08f, level)
                           : led_colour::white(level);
         lights.pad(pad, colour);

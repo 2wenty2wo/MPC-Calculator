@@ -96,7 +96,7 @@ Calculator also not included. Technically, it's the MPC.</sub></p>
 | Pads | Digits, `.`, `=` and `+ − × ÷`. Pick the MPC or Calculator layout in Settings. |
 | Hold Shift | Sign, Root, Percent and `00` on the pads |
 | Pad Bank | Standard ↔ Scientific. Bank A or B lights to show which. Switching keeps the number on screen. |
-| Hold Shift (Scientific) | sin cos tan π / ln log x² x^y / ( ) √ 1/x / ± n! e^x D/R, top row to bottom. D/R switches degrees and radians. |
+| Hold Shift (Scientific) | sin cos tan π / ln log x² x^y / ( ) √ 1/x / ± n! e^x D/R, top row to bottom. D/R switches degrees and radians. Not in Scientific yet: inverse trig, `%`, `00`. The mode resets to Standard on restart. |
 | Erase / Shift+Erase | Delete / AC. After `=`, Erase twice to clear the result. |
 | Note Repeat / Minus / Plus | Equals / Undo / Redo |
 | Top left / middle / right | Save + / Save − / Recall. With Shift: Settings / Save − / Forget. |

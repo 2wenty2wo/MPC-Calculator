@@ -188,6 +188,7 @@ struct Calculator::Impl {
             manager.SetScientificMode();
             // Standard's 16 digits: 32 do not fit the 320 px screen.
             manager.SetPrecision(16);
+            manager.UpdateMaxIntDigits(); // Input cap follows: a 17th digit is ignored, as in Standard.
             if (radians) manager.SendCommand(Command::CommandRAD);
         }
     };
@@ -222,7 +223,7 @@ struct Calculator::Impl {
         if (engine->display.is_error) {
             manager.SendCommand(Command::CommandCLEAR);
             if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero &&
-                edit.key != Key::MemRecall && edit.key != Key::Pi && edit.key != Key::OpenParen) return;
+                edit.key != Key::MemRecall && edit.key != Key::Pi && edit.key != Key::OpenParen && edit.key != Key::AngleToggle) return;
         }
         if (edit.memory_before) manager.SetMemoryValues(*edit.memory_before);
         switch (edit.key) {

@@ -29,7 +29,7 @@ const juce::Colour black {0xff000000}, white {0xffffffff}, yellow {0xffffbb00}, 
     error_fill {0xff3a0513}, orange {0xffff8000}, mpc_orange {0xffff8a00},
     // Shift LED rgb(0.3, 0.85, 1.0) → pad half fill / "Shift held" title.
     shift_cyan {0xff4dd9ff}, popup_outline {0xffc8c8c8},
-    // Scientific operator LED rgb(0.65, 0.3, 1.0).
+    // Scientific mode title.
     violet {0xffb070ff};
 
 void label(juce::Graphics& g, const juce::Typeface::Ptr& face, const std::string& value,

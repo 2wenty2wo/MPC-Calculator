@@ -474,7 +474,7 @@ static void scientific_mode_maths() {
     typed.set_scientific(false);
     num(typed, "-12.50", "and its sign");
     typed.press(Key::Undo);
-    num(typed, "12.50", "undo stops at the switch");
+    num(typed, "12.50", "a typed number is retyped, so undo removes its keys one by one");
 
     Calculator fresh;
     fresh.set_scientific(true);
@@ -486,6 +486,14 @@ static void scientific_mode_maths() {
     num(fresh, "20", "undo keeps the number a switch carried");
     tap(fresh, {Key::D7, Key::Undo});
     num(fresh, "20", "undo returns to the carried number");
+    Calculator longest;
+    longest.set_scientific(true);
+    for (int i = 0; i < 17; ++i) longest.press(dig(1 + i % 9));
+    assert(!longest.error());
+    num(longest, "1234567891234567", "a 17th digit is ignored, as in Standard");
+    tap(longest, {Key::AllClear, Key::D0, Key::Log, Key::AngleToggle});
+    assert(!longest.error() && longest.radians());
+
     Calculator digits;
     digits.set_scientific(true);
     tap(digits, {Key::D1, Key::Div, Key::D3, Key::Equals});
@@ -554,10 +562,14 @@ static void pad_bank_switches_to_scientific() {
         SurfaceLights lights;
         app.lights(lights, {});
         int light = -1;
+        int bank_a = -1, bank_b = -1;
         lights.update([&](const MidiPacket& message) {
             if (message.size == 3 && message.bytes[1] == 35) light = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 57) bank_a = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 58) bank_b = message.bytes[2];
             return true;
-        }, 64);
+        }, 256);
+        assert((bank_a > 0) != (bank_b > 0) && (bank_b > 0) == (light > 0));
         return light;
     };
     pad(app, 2); pad(app, 9); // 30
