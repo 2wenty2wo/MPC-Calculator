@@ -589,6 +589,13 @@ static void graph_formulas() {
     assert(g->valid() && g->at(4) == 4);
     g->press(Key::AllClear);
     assert(g->formula().empty() && !g->valid());
+    assert(typed({Key::D0})->roots({10, 0, 0}, 300).empty()); // y = 0 is flat, not 300 zeros
+    g = typed({Key::VariableX, Key::Sign}); // ± negates the whole formula
+    assert(g->formula() == "−(x)" && g->at(2) == -2);
+    g->press(Key::Sign);
+    assert(g->formula() == "x" && g->at(2) == 2);
+    assert(typed({Key::D2, Key::Reciprocal, Key::VariableX})->formula() == "2×1/(x"); // not "21/(x"
+    assert(typed({Key::VariableX, Key::Square, Key::D2})->formula() == "x²×2");
     g = typed({Key::Reciprocal, Key::VariableX}); // a pole changes sign but is no zero
     assert(g->roots({10, 0, 0}, 300).empty());
     g = typed({Key::Sin, Key::VariableX});
@@ -652,6 +659,9 @@ static void pad_bank_switches_to_scientific() {
     assert(std::abs(app.view().graph.trace_x - 2) < 1e-9);
     button(app, SurfaceButton::WheelPush);
     assert(std::abs(app.view().graph.trace_x + 2) < 1e-9);
+    pad(app, mpc_pad(Key::Add)); // an edit moves the curve: the zero label must go
+    assert(std::isnan(app.view().graph.trace_x) && app.view().trace_text.rfind("Zero", 0) != 0);
+    button(app, SurfaceButton::Erase);
     control(app, SurfaceControl::Wheel, 1);
     view = app.view();
     assert(std::isnan(view.graph.trace_x) && view.trace_text.find("y=") != std::string::npos);
@@ -672,6 +682,9 @@ static void pad_bank_switches_to_scientific() {
     assert(view.graph_table[3][0] == "0" && view.graph_table[3][1] == "-4" && view.graph_table[3][2].empty());
     control(app, SurfaceControl::Wheel, 1);
     assert(app.view().graph_table[0][0] == "-2" && app.view().graph_table[0][1] == "0");
+    control(app, SurfaceControl::K1, 0, 127); // zoom out: step 10, rows snap onto it
+    assert(app.view().graph_table[0][0] == "0" && app.view().graph_table[1][0] == "10");
+    control(app, SurfaceControl::K1, 0, 64);
     button(app, SurfaceButton::TopRight);
     assert(!app.view().graph.table);
     // y2 takes its own formula; y1 stays.
@@ -685,13 +698,33 @@ static void pad_bank_switches_to_scientific() {
     button(app, SurfaceButton::TopRight); // Shift: Clear y=
     button(app, SurfaceButton::Shift, false);
     button(app, SurfaceButton::WheelPush);
-    assert(app.view().graph_formula[1].empty() && app.view().popup_title == "Zero");
+    view = app.view();
+    assert(view.graph_formula[1].empty() && view.popup_title == "Zero" && view.graph.trace_column < 0);
+    {
+        // The popup must reach the screen on the Graph page, not just the view.
+        auto render = [](const CalculatorView& shown) {
+            juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
+            juce::Graphics graphics(image);
+            draw_calculator_page(graphics, calculator_typeface(), shown);
+            return image;
+        };
+        auto quiet = view;
+        quiet.popup_title.clear();
+        quiet.popup_body.clear();
+        const auto with = render(view), without = render(quiet);
+        bool differs = false;
+        for (int y = 0; y < screen_height && !differs; ++y)
+            for (int x = 0; x < screen_width && !differs; ++x) differs = with.getPixelAt(x, y) != without.getPixelAt(x, y);
+        assert(differs);
+    }
     button(app, SurfaceButton::TopMiddle);
     button(app, SurfaceButton::Erase);
     assert(app.view().graph_formula[0] == "x×x−" && !app.view().graph_valid[0]);
     button(app, SurfaceButton::Shift);
     assert(app.view().page == CalculatorPage::Shift);
-    pad(app, 0); // |x| replaces n!
+    pad(app, 1); // |x| replaces n!
+    pad(app, 3); // e replaces D/R
+    assert(app.view().graph_formula[0] == "x×x−abs(e");
     button(app, SurfaceButton::Erase); // Shift + Erase clears
     button(app, SurfaceButton::Shift, false);
     assert(app.view().graph_formula[0].empty() && app.view().result == "0.5");

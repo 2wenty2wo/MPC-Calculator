@@ -99,6 +99,7 @@ private:
     bool show_sampler_popup(SurfaceButton button);
     void reconcile_speaker(Hardware& hardware);
     void handle_graph_button(SurfaceButton button, bool shifted);
+    void edit_graph(Calculator::Key key);
 
     PadMode pad_mode() const;
 

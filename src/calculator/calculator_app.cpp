@@ -156,7 +156,7 @@ void CalculatorApp::handle_pad(unsigned pad) {
     const auto pressed = shift_held.load(std::memory_order_relaxed)
         ? shifted_pad_key(settings.layout, pad, mode) : mode_pad_key(settings.layout, pad, mode);
     if (graphing) {
-        graphs[size_t(graph_screen.curve)].press(pressed);
+        edit_graph(pressed);
         click();
         return;
     }
@@ -167,7 +167,7 @@ void CalculatorApp::handle_pad(unsigned pad) {
 
 void CalculatorApp::change_setting(int value, bool absolute, int row) {
     if (row < 0) row = settings_row;
-    settings_row = row; // A knob selects its row, so the row highlight and the footer bracket agree.
+    settings_row = row; // A knob selects its row.
     const int values = row == 2 ? 3 : 2;
     const int old = row == 0 ? int(settings.layout)
                   : row == 1 ? int(settings.click) : int(settings.brightness);
@@ -253,6 +253,14 @@ void CalculatorApp::handle_button(SurfaceButton button) {
     }
 }
 
+// Every edit moves the curve, so a zero the trace sat on is stale; an empty curve has nothing to trace.
+void CalculatorApp::edit_graph(K key) {
+    auto& graph = graphs[size_t(graph_screen.curve)];
+    graph.press(key);
+    graph_screen.trace_x = std::numeric_limits<double>::quiet_NaN();
+    if (graph.formula().empty()) graph_screen.trace_column = -1;
+}
+
 // Top buttons: Trace, y1/y2, Table. With Shift: Settings, Reset view, Clear y=.
 // Wheel push jumps the trace to the next zero crossing of the current curve.
 void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
@@ -267,6 +275,7 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
             settings_knob_bands.fill(-1);
             return;
         }
+        if (s.table) return; // The table has no trace.
         s.trace_column = s.trace_column < 0 ? graph_columns / 2 : -1;
         s.trace_x = none;
         break;
@@ -274,6 +283,7 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
         if (shifted) {
             s.window = {};
             s.knobs.fill(64);
+            s.trace_x = none;
         } else {
             s.curve ^= 1;
             s.trace_x = none;
@@ -281,7 +291,7 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
         break;
     case SurfaceButton::TopRight:
         if (shifted) {
-            graph.press(K::AllClear);
+            edit_graph(K::AllClear);
         } else if ((s.table = !s.table)) {
             // The traced x (or the middle of the view) lands on the fourth row.
             const double step = graph_table_step(s.window);
@@ -291,11 +301,12 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
         }
         break;
     case SurfaceButton::Erase:
-        graph.press(shifted ? K::AllClear : K::Backspace);
+        edit_graph(shifted ? K::AllClear : K::Backspace);
         break;
     case SurfaceButton::WheelPush: {
         const auto roots = graph.roots(s.window, graph_columns);
         if (roots.empty()) {
+            click();
             popup_title = "Zero";
             popup_body = graph.valid() ? "The curve does not cross zero here." : "Type a formula first.";
             popup_until = Clock::now() + std::chrono::milliseconds(2000);
@@ -323,8 +334,6 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
     if (graphing && menu == CalculatorPage::Main) {
         // Wheel traces along the curve or scrolls the table; K1 zooms, K2 and K3 pan. Knobs are absolute (0–127).
         auto& s = graph_screen;
-        auto& graph_window = s.window;
-        const double centre = (int(input.value) - 64) / 32.0;
         if (is_control(input, SurfaceControl::Wheel) && input.delta && s.table) {
             s.table_x += input.delta * graph_table_step(s.window);
         } else if (is_control(input, SurfaceControl::Wheel) && input.delta) {
@@ -337,9 +346,13 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
             s.knob = knob;
             s.knobs[size_t(knob)] = input.value;
             s.trace_x = std::numeric_limits<double>::quiet_NaN();
-            if (knob == 0) graph_window.half_x = 10 * std::pow(2.0, (int(input.value) - 64) / 21.0);
-            else if (knob == 1) graph_window.x_center = centre * graph_window.half_x;
-            else graph_window.y_center = centre * graph_window.half_x * graph_rows / graph_columns;
+            // The window follows the three knob positions, so a pan bar always means the same place.
+            const auto centre = [&](int k) { return (s.knobs[size_t(k)] - 64) / 32.0; };
+            s.window.half_x = 10 * std::pow(2.0, (s.knobs[0] - 64) / 21.0);
+            s.window.x_center = centre(1) * s.window.half_x;
+            s.window.y_center = centre(2) * s.window.half_x * graph_rows / graph_columns;
+            const double step = graph_table_step(s.window);
+            s.table_x = std::round(s.table_x / step) * step; // Zoom changes the step; keep rows on it.
         }
         return;
     }
@@ -383,7 +396,7 @@ void CalculatorApp::dismiss_popup() {
 }
 
 bool CalculatorApp::show_sampler_popup(SurfaceButton button) {
-    if (menu != CalculatorPage::Main || calc.viewing_tape() || calc.error()) return false;
+    if (menu != CalculatorPage::Main || (!graphing && (calc.viewing_tape() || calc.error()))) return false;
     std::string title, body;
     if (!sampler_popup_copy(button, title, body)) return false;
     popup_title = std::move(title);
@@ -407,7 +420,8 @@ void CalculatorApp::surface(const SurfaceEvent& event) {
         shift_held.store(input.pressed, std::memory_order_relaxed);
         if (!prompting) {
             dismiss_popup();
-            if (input.pressed && menu == CalculatorPage::Main) {
+            // In Graph the hidden calculator keeps its state until Pad Bank returns to it.
+            if (input.pressed && menu == CalculatorPage::Main && !graphing) {
                 if (calc.viewing_tape()) calc.close_tape();
                 else if (calc.error()) calc.press(K::Backspace);
             }
@@ -534,7 +548,7 @@ void CalculatorApp::lights(SurfaceLights& lights, Clock::time_point) {
     lights.button(SurfaceButton::PadBank, mode != PadMode::Standard ? ButtonLight::Bright : ButtonLight::Off);
     for (unsigned bank = 0; bank < 3; ++bank) lights.bank(bank, unsigned(mode) == bank); // A Standard, B Scientific, C Graph
     lights.button(SurfaceButton::Erase, ButtonLight::Dim);
-    lights.button(SurfaceButton::NoteRepeat, ButtonLight::Dim);
+    lights.button(SurfaceButton::NoteRepeat, mode == PadMode::Graph ? ButtonLight::Off : ButtonLight::Dim);
 }
 
 PadMode CalculatorApp::pad_mode() const {
@@ -558,7 +572,7 @@ void fill_graph_view(CalculatorView& view, const std::array<Graph, 2>& graphs, c
     const auto number = [](double value) {
         char text[32];
         if (!std::isfinite(value)) return std::string("—");
-        std::snprintf(text, sizeof text, "%.6g", value);
+        std::snprintf(text, sizeof text, "%.6g", value + 0.0); // + 0.0 turns -0 into 0.
         return std::string(text);
     };
     view.graph_table.clear();
@@ -577,7 +591,8 @@ void fill_graph_view(CalculatorView& view, const std::array<Graph, 2>& graphs, c
     const double x = zero ? screen.trace_x : graph_column_x(screen.window, screen.trace_column, graph_columns);
     const double y = graphs[size_t(screen.curve)].at(x);
     char text[64];
-    if (zero) std::snprintf(text, sizeof text, "Zero at x=%.6g", x);
+    if (!graphs[size_t(screen.curve)].valid()) std::snprintf(text, sizeof text, "x=%.4g  no formula", x);
+    else if (zero) std::snprintf(text, sizeof text, "Zero at x=%.6g", x);
     else if (std::isfinite(y)) std::snprintf(text, sizeof text, "x=%.4g  y=%.4g", x, y);
     else std::snprintf(text, sizeof text, "x=%.4g  y undefined", x);
     view.trace_text = text;

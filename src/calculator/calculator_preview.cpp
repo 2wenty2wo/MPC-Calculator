@@ -70,8 +70,11 @@ int write_calculator_preview(const std::string& png_path) {
     plot.page = CalculatorPage::Graph;
     plot.mode = PadMode::Graph;
     GraphScreen screen;
-    fill_graph_view(plot, graphs, screen);
-    capture(variant("-graph-help"), plot, face);
+    {
+        const std::array<Graph, 2> empty;
+        fill_graph_view(plot, empty, screen); // The first look: no formula yet, so the hint shows.
+        capture(variant("-graph-help"), plot, face);
+    }
     screen.trace_x = graphs[0].roots(screen.window, graph_columns)[3]; // π: -3π, -2π, -π, then π (0 only touches)
     screen.trace_column = 196;
     fill_graph_view(plot, graphs, screen);

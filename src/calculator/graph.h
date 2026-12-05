@@ -40,6 +40,7 @@ public:
 private:
     void rebuild();
     std::vector<Calculator::Key> tokens_;
+    bool negated_ = false;
     std::string formula_, expression_;
     mutable double x_ = 0;
     void* compiled_ = nullptr; // te_expr*, owned
