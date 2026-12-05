@@ -29,3 +29,15 @@ ts	id	event	commit	hash	note	result
 2026-12-05T14:08:35Z	undo-replay	run	a714a3b	143ced1c7ac6f92e	exit 0, 12.3 s	holds
 2026-12-05T14:08:47Z	pad-bank	sync	a714a3b	0b5b981a7b4dcf96	re-read after a714a3b: typed-0 switch	holds
 2026-12-05T14:08:48Z	pad-bank	run	a714a3b	0b5b981a7b4dcf96	exit 0, 10.6 s	holds
+2026-12-05T16:09:21Z	standard-unchanged	run	e8cf62e	3ab899169acde936	exit 1, 1 s	broken
+2026-12-05T16:09:23Z	scientific-results	run	e8cf62e	2d2e320b3e95c296	exit 1, 0.8 s	broken
+2026-12-05T16:09:24Z	undo-replay	run	e8cf62e	143ced1c7ac6f92e	exit 1, 0.9 s	broken
+2026-12-05T16:09:57Z	standard-unchanged	run	e8cf62e	3ab899169acde936	exit 0, 49.5 s	holds
+2026-12-05T16:10:47Z	scientific-results	run	e8cf62e	2d2e320b3e95c296	exit 0, 11.4 s	holds
+2026-12-05T16:10:58Z	undo-replay	run	e8cf62e	143ced1c7ac6f92e	exit 0, 11.6 s	holds
+2026-12-05T16:11:15Z	standard-unchanged	sync	e8cf62e	3ab899169acde936	re-read after a714a3b: typed-0 switch, doc comment	holds
+2026-12-05T16:11:15Z	scientific-results	sync	e8cf62e	2d2e320b3e95c296	re-read after a714a3b: typed-0 switch, doc comment	holds
+2026-12-05T16:11:16Z	undo-replay	sync	e8cf62e	143ced1c7ac6f92e	re-read after a714a3b: typed-0 switch, doc comment	holds
+2026-12-05T16:11:20Z	standard-unchanged	run	e8cf62e	3ab899169acde936	exit 0, 45.4 s	holds
+2026-12-05T16:12:05Z	scientific-results	run	e8cf62e	2d2e320b3e95c296	exit 0, 9.3 s	holds
+2026-12-05T16:12:15Z	undo-replay	run	e8cf62e	143ced1c7ac6f92e	exit 0, 9.8 s	holds
