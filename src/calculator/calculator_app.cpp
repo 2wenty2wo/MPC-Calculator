@@ -216,6 +216,7 @@ void CalculatorApp::handle_button(SurfaceButton button) {
     if (button == SurfaceButton::PadBank) {
         // Like switching pad banks on an MPC: A Standard, B Scientific, C Graph, then A again.
         second = false;
+        angle_knob_band = -1;
         if (graphing) {
             graphing = false;
             calc.set_scientific(false);
@@ -298,7 +299,7 @@ void CalculatorApp::graph_jump() {
         points = graph.roots(s.window, graph_columns);
         break;
     }
-    if (!graph.valid()) empty = "Type a formula first.";
+    if (s.find != GraphFind::Cross && !graph.valid()) empty = "Type a formula first.";
     if (points.empty()) {
         popup_title = title;
         popup_body = empty;
@@ -335,7 +336,8 @@ void CalculatorApp::handle_graph_button(SurfaceButton button, bool shifted) {
         if (s.trace_column < 0) {
             s.trace_column = graph_columns / 2;
             s.find = GraphFind::Trace;
-        } else if (s.find == GraphFind::Cross) {
+        } else if (s.find == GraphFind::Cross || !graphs[size_t(s.curve)].valid()) { // Nothing to search: straight to off.
+            s.find = GraphFind::Trace;
             s.trace_column = -1;
         } else {
             s.find = GraphFind(int(s.find) + 1);
@@ -433,8 +435,13 @@ void CalculatorApp::handle_control(const SurfaceInput& input) {
         if (menu == CalculatorPage::Settings) change_setting(input.value, true, 2);
         else if (menu == CalculatorPage::Main && calc.scientific()) {
             // K3 is the angle: left half DEG, right half RAD. It replaces the old D/R pad.
+            // Acts only when the knob crosses the middle, so jitter cannot undo an Undo.
+            const int band = input.value >= 64;
             main_knob = 2;
-            if ((input.value >= 64) != calc.radians()) {
+            if (band == angle_knob_band) return;
+            angle_knob_band = band;
+            if (calc.viewing_tape()) calc.close_tape(); // Otherwise the press would only close History.
+            if (bool(band) != calc.radians()) {
                 calc.press(K::AngleToggle);
                 click();
             }

@@ -117,6 +117,7 @@ private:
     GraphScreen graph_screen;
     bool second = false; // 2nd is latched for the next Shift press.
     int main_knob = 0;   // Last knob used on the main page: its footer slot gets the bracket.
+    int angle_knob_band = -1; // K3's half (0 DEG, 1 RAD) last acted on; -1 after a mode switch.
     std::mutex calc_lock;
     std::atomic<bool> shift_held {false};
     CalculatorPage menu = CalculatorPage::Main, before_power = CalculatorPage::Main;

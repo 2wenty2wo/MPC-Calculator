@@ -251,6 +251,7 @@ struct Calculator::Impl {
             if (!manager.MemoryValues().empty()) manager.MemorizedNumberLoad(0);
             break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
+        case Key::Answer: break; // Only reached with no answer: the error clear above was the whole job.
         case Key::AngleToggle:
             // An edit, so undo and replay restore the angle that each step ran with.
             engine->radians = !engine->radians;
@@ -440,7 +441,8 @@ void Calculator::press(Key key) {
         if (recall_tape) {
             edit.tape_recall = state.tape[size_t(tape_index_)].value;
         } else if (key == K::Answer) {
-            if (!state.last_answer) {
+            // No answer yet: nothing to recall, but an error still clears, as any key does.
+            if (!state.last_answer && !recovering) {
                 refresh_from_engine();
                 return;
             }

@@ -175,19 +175,25 @@ std::vector<double> graph_extrema(const std::function<double(double)>& f, const 
         ys[size_t(column)] = g(xs[size_t(column)]);
     }
     for (size_t c = 1; c + 1 < xs.size(); ++c) {
-        const double left = ys[c - 1], mid = ys[c], right = ys[c + 1];
-        // Strict on the left, so a flat top counts once and a constant counts never.
-        if (!std::isfinite(left) || !std::isfinite(mid) || !std::isfinite(right) || !(mid > left && mid >= right))
+        const double left = ys[c - 1], mid = ys[c];
+        // A peak rises from the left, then really falls: past any flat top, the next different
+        // sample must be lower. A curve that just levels off (1 / (1 + e^-x)) has no peak.
+        size_t r = c + 1;
+        while (r < ys.size() && ys[r] == mid) ++r;
+        if (r == ys.size() || !std::isfinite(left) || !std::isfinite(mid) || !std::isfinite(ys[r]) ||
+            !(mid > left && ys[r] < mid))
             continue;
-        double lo = xs[c - 1], hi = xs[c + 1];
+        double lo = xs[c - 1], hi = xs[r];
         for (int step = 0; step < 100; ++step) { // Ternary search: the peak sits between the neighbours.
             const double m1 = lo + (hi - lo) / 3, m2 = hi - (hi - lo) / 3;
             if (g(m1) < g(m2)) lo = m1; else hi = m2;
         }
         const double x = (lo + hi) / 2, top = g(x);
-        // A pole (tan, 1/x) also looks like a peak between samples; the search then runs off to ±∞.
-        const double spread = (mid - left) + (mid - right);
-        if (std::isfinite(top) && top >= mid - 1e-9 * (1 + std::abs(mid)) && top - mid <= spread) {
+        // A pole (tan, 1/x²) also looks like a peak between samples, but the search runs off to
+        // around 1e18 there. A real peak, even a sharp one (√|x|, 1/(x² + 0.001)), stays within
+        // a few times the sampled rise.
+        const double rise = (mid - left) + (mid - ys[r]);
+        if (std::isfinite(top) && top >= mid - 1e-9 * (1 + std::abs(mid)) && top - mid <= 1000 * rise) {
             // A flat top only pins x to about 8 digits; round to that so 0 reads 0, not 1e-09.
             const double grain = window.half_x * 1e-7;
             found.push_back(std::round(x / grain) * grain + 0.0);

@@ -581,6 +581,13 @@ static void second_layer_and_answer() {
     num(c, "7", "undo replays Ans with the value it had");
     tap(c, {Key::D1, Key::Div, Key::D0, Key::Equals, Key::Answer});
     num(c, "14", "Ans starts fresh after an error");
+    Calculator fresh; // No answer yet, but Ans still clears an error, like any key.
+    fresh.set_scientific(true);
+    tap(fresh, {Key::D1, Key::Div, Key::D0, Key::Equals});
+    assert(fresh.error());
+    fresh.press(Key::Answer);
+    assert(!fresh.error());
+    num(fresh, "0", "Ans clears an error even with no answer");
 }
 
 static void graph_formulas() {
@@ -618,6 +625,13 @@ static void graph_formulas() {
         assert(graph_extrema([](double x) { return std::tan(x); }, {10, 0, 0}, 300, true).empty()); // poles are no peaks
         assert(graph_extrema([](double x) { return 1 / x; }, {10, 0, 0}, 300, false).empty());
         assert(graph_extrema([](double) { return 3.0; }, {10, 0, 0}, 300, true).empty());
+        // A curve that levels off has no peak; sharp but finite peaks and cusps are real.
+        assert(graph_extrema([](double x) { return 1 / (1 + std::exp(-10 * x)); }, {10, 0, 0}, 300, true).empty());
+        const auto bell = graph_extrema([](double x) { return 1 / (x * x + 0.001); }, {10, 0, 0}, 300, true);
+        assert(bell.size() == 1 && bell[0] == 0);
+        const auto cusp = graph_extrema([](double x) { return std::sqrt(std::abs(x)); }, {10, 0, 0}, 300, false);
+        assert(cusp.size() == 1 && std::abs(cusp[0]) < 1e-5);
+        assert(graph_extrema([](double x) { return 1 / (x * x); }, {10, 0, 0}, 300, true).empty());
         const auto cross = graph_roots([](double x) { return x * x - (x + 2); }, {10, 0, 0}, 300); // x² = x + 2
         assert(cross.size() == 2 && std::abs(cross[0] + 1) < 1e-9 && std::abs(cross[1] - 2) < 1e-9);
     }
@@ -708,6 +722,10 @@ static void pad_bank_switches_to_scientific() {
     assert(!app.view().radians);
     control(app, SurfaceControl::K3, 0, 127);
     assert(app.view().radians);
+    button(app, SurfaceButton::Minus); // Undo the angle; knob jitter in the same half must not redo it
+    assert(!app.view().radians);
+    control(app, SurfaceControl::K3, 0, 126);
+    assert(!app.view().radians);
     button(app, SurfaceButton::PadBank);
     // Bank C graphs. The X pad replaces =; the calculator keeps its value underneath.
     assert(app.view().page == CalculatorPage::Graph && pad_bank_light() > 0);

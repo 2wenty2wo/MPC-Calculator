@@ -324,11 +324,13 @@ void graph_page(juce::Graphics& g, const juce::Typeface::Ptr& face, const Calcul
     soft_key(g, face, 2, screen.table ? "Graph" : "Table", white);
     label(g, face, std::string(curve_name[current]) + " =", 13, 40, 40, 24, 16, curve_colour[current]);
     const auto& formula = view.graph_formula[size_t(current)];
+    const int formula_w = view.second ? 218 : 252; // Room for the 2nd marker while it is latched.
+    if (view.second) label(g, face, "2nd", 278, 40, 30, 24, 14, shift_cyan, juce::Justification::centredRight);
     if (formula.empty())
-        label(g, face, "x is the orange pad · Shift: sin cos ( )", 56, 40, 252, 24, 13, popup_outline,
+        label(g, face, "x is the orange pad · Shift: sin cos ( )", 56, 40, formula_w, 24, 13, popup_outline,
               juce::Justification::centredLeft, 9);
     else
-        label(g, face, formula, 56, 40, 252, 24, 16, view.graph_valid[size_t(current)] ? yellow : grey,
+        label(g, face, formula, 56, 40, formula_w, 24, 16, view.graph_valid[size_t(current)] ? yellow : grey,
               juce::Justification::centredLeft, 9);
     if (screen.table) {
         graph_table(g, face, view);
