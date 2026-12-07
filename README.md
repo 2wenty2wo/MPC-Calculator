@@ -59,7 +59,7 @@ Your Akai MPC Sample, now with the one feature Akai forgot: **long division.**
 
 Hold Shift for **square roots, percentages and double-zero** at NO EXTRA COST.
 
-Lunch break over? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
+Lunch break? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
 
 ## ☎️ Order now!
 
