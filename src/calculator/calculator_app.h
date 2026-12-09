@@ -139,6 +139,7 @@ private:
     float egg_phase = 0, egg_filt = 0, egg_filt2 = 0;
     Clock::time_point popup_until = Clock::time_point::min(); // Locked.
     std::string popup_title, popup_body;
+    std::array<uint8_t, size_t(SurfaceButton::Count)> sampler_popup_lines {};
     Clock::time_point splash_until = Clock::time_point::min(); // Locked. Max awaits the first frame.
     const juce::Image splash_image;    // Loaded before the runtime starts. Used by the screen thread.
     juce::Typeface::Ptr font;

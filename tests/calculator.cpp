@@ -1002,6 +1002,39 @@ static void sampler_button_popups() {
     assert(app.view().page == CalculatorPage::Settings);
 }
 
+static void sampler_button_popups_cycle() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    const char* mute_lines[] = {
+        "Muting maths is not supported.",
+        "That click? Normal calculator noise.",
+        "I only click. I don't boom. Not anymore.",
+        "Can't mute the click. Calculators click.",
+        "Muting maths is not supported.",
+    };
+    for (const char* body : mute_lines) {
+        button(app, SurfaceButton::Mute);
+        assert(app.view().popup_body == body);
+    }
+
+    const SurfaceButton buttons[] = {
+        SurfaceButton::Chop, SurfaceButton::Mute, SurfaceButton::Loop,
+        SurfaceButton::SixteenLevels, SurfaceButton::Play, SurfaceButton::Stop,
+        SurfaceButton::SampleRecord, SurfaceButton::SeqRecord, SurfaceButton::Seq,
+        SurfaceButton::Sample, SurfaceButton::SampleSelect,
+        SurfaceButton::PadFx, SurfaceButton::KnobFx, SurfaceButton::TapTempo,
+    };
+    for (auto key : buttons) {
+        for (int line = 0; line < 4; ++line) {
+            button(app, key);
+            const auto body = app.view().popup_body;
+            assert(!body.empty());
+            assert(juce::String::fromUTF8(body.c_str()).length() <= 44);
+        }
+    }
+}
+
 static void speaker_reconcile_policy() {
     using Clock = std::chrono::steady_clock;
     const auto t0 = Clock::time_point {} + std::chrono::seconds(10);
@@ -1800,6 +1833,7 @@ int main(int argc, char** argv) {
         {"graph_formulas", graph_formulas},
         {"second_layer_answer", second_layer_and_answer},
         {"graph_shift_hidden_state", graph_shift_ignores_hidden_calculator_state},
+        {"sampler_popups_cycle", sampler_button_popups_cycle},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},
         {"engine_errors", engine_error_messages_and_recovery},

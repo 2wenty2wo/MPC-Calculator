@@ -67,7 +67,7 @@ Press it again and it **draws**. Bank C is a graph: type `y =` with the pads, wh
 
 <p align="center"><img src="tests/golden/preview-calc-graph.png" width="280" alt="Graph mode plotting y = x×sin(x) with a traced point"></p>
 
-Lunch break over? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
+Lunch break? Tap Power, choose Exit, and it's an MPC again. **It's that easy.**
 
 ## ☎️ Order now!
 
