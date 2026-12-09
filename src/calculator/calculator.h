@@ -6,7 +6,8 @@
 
 // Thin adapter over Microsoft CalcManager (MIT). Engine allocates — call only
 // off the audio thread (behind a mutex in the app). Standard mode: immediate
-// execution (2+3×4=20), engine 16-digit input limit.
+// execution (2+3×4=20), engine 16-digit input limit. Scientific mode uses the
+// engine's scientific calculator: order of operations (2+3×4=14) and functions.
 class Calculator {
 public:
     enum class Key : unsigned char {
@@ -17,6 +18,15 @@ public:
         Backspace, AllClear,
         MemPlus, MemMinus, MemRecall, MemClear,
         Undo, Redo,
+        // Scientific only: Standard mode ignores them.
+        Sin, Cos, Tan, Pi, Ln, Log, Square, Power,
+        OpenParen, CloseParen, Reciprocal, Factorial, ExpE, AngleToggle,
+        // The 2nd layer (TI-83 style): inverse trig, 10^x, and Ans, the last result.
+        ASin, ACos, ATan, TenPower, Answer,
+        // Graph formulas only: the calculator ignores them.
+        VariableX, Abs, Euler,
+        // Latches the 2nd layer in the app; neither the calculator nor a formula uses it.
+        Second,
     };
 
     static constexpr int tape_capacity = 20;
@@ -29,6 +39,11 @@ public:
 
     void press(Key key);
     void set_decimals(int mode); // -1 FLOAT, 0..6 fixed (display only)
+    // Keeps the shown number and starts a new calculation. A result is the new start;
+    // a number being typed is retyped, so undo removes its digits.
+    void set_scientific(bool on);
+    bool scientific() const;
+    bool radians() const;
     int decimals() const { return decimals_; }
     void scroll_tape(int delta);
     void seek_tape(int index);

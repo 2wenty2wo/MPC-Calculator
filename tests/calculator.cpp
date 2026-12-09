@@ -15,8 +15,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <thread>
+#include <vector>
 #include <sys/wait.h>
 
 using Key = Calculator::Key;
@@ -407,6 +409,425 @@ static void pad(CalculatorApp& app, int n) {
     app.surface(event);
 }
 
+static std::string shown(const Calculator& c) {
+    return std::string(c.result()) + "|" + c.expression() + "|" + (c.radians() ? "rad" : "deg");
+}
+
+static void scientific_mode_maths() {
+    Calculator bare;
+    tap(bare, {Key::D9, Key::Sqrt, Key::Add, Key::D1, Key::Equals});
+    assert(std::string(bare.expression()).find('(') == std::string::npos);
+    assert(std::string(bare.tape_expression_at(0)).find('(') == std::string::npos);
+    bare.set_scientific(true);
+    tap(bare, {Key::D3, Key::D0, Key::Sin, Key::Equals});
+    assert(std::string(bare.expression()) == "sin( 30 ) =");
+    assert(std::string(bare.tape_expression_at(1)) == "sin( 30 ) =");
+
+    Calculator c;
+    tap(c, {Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals});
+    num(c, "20", "standard keeps immediate execution");
+    const auto before = shown(c);
+    for (unsigned key = unsigned(Key::Sin); key <= unsigned(Key::Answer); ++key) c.press(Key(key));
+    assert(shown(c) == before && !c.scientific());
+    c.set_scientific(true);
+    assert(c.scientific() && !c.radians());
+    num(c, "20", "switching keeps the result");
+    const std::pair<std::vector<Key>, const char*> cases[] = {
+        {{Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals}, "14"},
+        {{Key::D3, Key::D0, Key::Sin}, "0.5"},
+        {{Key::D6, Key::D0, Key::Cos}, "0.5"},
+        {{Key::D4, Key::D5, Key::Tan}, "1"},
+        {{Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Mul, Key::D4, Key::Equals}, "20"},
+        {{Key::D5, Key::Factorial}, "120"},
+        {{Key::D2, Key::Power, Key::D1, Key::D0, Key::Equals}, "1024"},
+        {{Key::D1, Key::D0, Key::D0, Key::Log}, "2"},
+        {{Key::D1, Key::Ln}, "0"},
+        {{Key::D0, Key::ExpE}, "1"},
+        {{Key::D4, Key::Square}, "16"},
+        {{Key::D4, Key::Reciprocal}, "0.25"},
+        {{Key::D9, Key::Sqrt}, "3"},
+        {{Key::D7, Key::Sign}, "-7"},
+        {{Key::D1, Key::Add, Key::D2, Key::Mul, Key::OpenParen, Key::D3, Key::Sub, Key::D1,
+          Key::CloseParen, Key::Power, Key::D2, Key::Equals}, "9"},
+    };
+    for (const auto& [keys, want] : cases) {
+        c.press(Key::AllClear);
+        for (Key key : keys) c.press(key);
+        num(c, want, want);
+    }
+    tap(c, {Key::AllClear, Key::D0, Key::Log});
+    assert(c.error() && std::string(c.error_message()) == "Invalid input");
+    c.press(Key::Pi);
+    assert(!c.error());
+    contains(c, "3.14159265", "π starts fresh after an error");
+    c.set_scientific(false);
+    contains(c, "3.14159265", "π survives the switch back");
+    tap(c, {Key::AllClear, Key::D2, Key::Add, Key::D3, Key::Mul, Key::D4, Key::Equals});
+    num(c, "20", "standard again after scientific");
+
+    Calculator typed;
+    tap(typed, {Key::D1, Key::D2, Key::Dot, Key::D5});
+    typed.set_scientific(true);
+    num(typed, "12.5", "a number being typed survives the switch");
+    typed.press(Key::D0);
+    num(typed, "12.50", "and can still be typed");
+    typed.press(Key::Sign);
+    typed.set_scientific(false);
+    num(typed, "-12.50", "and its sign");
+    typed.press(Key::Undo);
+    num(typed, "12.50", "a typed number is retyped, so undo removes its keys one by one");
+
+    Calculator fresh;
+    fresh.set_scientific(true);
+    tap(fresh, {Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Mul, Key::D4, Key::Equals});
+    num(fresh, "20", "a bracket first after switching a fresh screen");
+    fresh.set_scientific(false);
+    fresh.set_scientific(true);
+    tap(fresh, {Key::Undo, Key::Undo});
+    num(fresh, "20", "undo keeps the number a switch carried");
+    tap(fresh, {Key::D7, Key::Undo});
+    num(fresh, "20", "undo returns to the carried number");
+    Calculator zero;
+    tap(zero, {Key::D5, Key::Add, Key::D0});
+    zero.set_scientific(true);
+    num(zero, "0", "a typed 0 stays 0 across a switch");
+
+    Calculator longest;
+    longest.set_scientific(true);
+    for (int i = 0; i < 17; ++i) longest.press(dig(1 + i % 9));
+    assert(!longest.error());
+    num(longest, "1234567891234567", "a 17th digit is ignored, as in Standard");
+    tap(longest, {Key::AllClear, Key::D0, Key::Log, Key::AngleToggle});
+    assert(!longest.error() && longest.radians());
+
+    Calculator digits;
+    digits.set_scientific(true);
+    tap(digits, {Key::D1, Key::Div, Key::D3, Key::Equals});
+    assert(std::string(digits.result()).size() <= 18);
+
+    Calculator error;
+    tap(error, {Key::D1, Key::Div, Key::D0, Key::Equals});
+    error.set_scientific(true);
+    assert(!error.error());
+    num(error, "0", "an error does not survive the switch");
+}
+
+static void scientific_angle_and_undo() {
+    Calculator c;
+    c.set_scientific(true);
+    c.press(Key::AngleToggle);
+    assert(c.radians());
+    tap(c, {Key::AllClear, Key::Pi, Key::Div, Key::D2, Key::Equals, Key::Sin});
+    num(c, "1", "sin(π/2) in radians");
+    assert(c.radians());
+    c.press(Key::Undo);
+    c.press(Key::Redo);
+    num(c, "1", "redo replays in radians after AC");
+    tap(c, {Key::AllClear, Key::AngleToggle});
+    assert(!c.radians());
+    c.press(Key::Undo);
+    assert(c.radians());
+    c.press(Key::Redo);
+    assert(!c.radians());
+    c.set_scientific(false);
+    c.set_scientific(true);
+    assert(!c.radians());
+
+    // Every undo lands on the exact screen before the undone key; every redo comes back.
+    const Key steps[] = {Key::OpenParen, Key::D2, Key::Add, Key::D3, Key::CloseParen, Key::Power, Key::D2,
+                         Key::Equals, Key::Sin, Key::AngleToggle, Key::D1, Key::Cos, Key::Add, Key::Pi,
+                         Key::Equals, Key::Ln, Key::Backspace, Key::D2, Key::Factorial, Key::Reciprocal};
+    Calculator s;
+    s.set_scientific(true);
+    std::vector<std::string> screens {shown(s)};
+    for (Key key : steps) {
+        s.press(key);
+        screens.push_back(shown(s));
+    }
+    for (size_t i = screens.size() - 1; i > 0; --i) {
+        s.press(Key::Undo);
+        if (shown(s) != screens[i - 1]) {
+            std::fprintf(stderr, "undo %zu: got %s want %s\n", i, shown(s).c_str(), screens[i - 1].c_str());
+            assert(false);
+        }
+    }
+    for (size_t i = 1; i < screens.size(); ++i) {
+        s.press(Key::Redo);
+        if (shown(s) != screens[i]) {
+            std::fprintf(stderr, "redo %zu: got %s want %s\n", i, shown(s).c_str(), screens[i].c_str());
+            assert(false);
+        }
+    }
+}
+
+static int mpc_pad(Key key);
+static void type_app(CalculatorApp& app, const char* digits);
+static void press_equals(CalculatorApp& app);
+
+// The 2nd layer: inverse trig, 10^x and Ans.
+static void second_layer_and_answer() {
+    Calculator c;
+    c.set_scientific(true);
+    tap(c, {Key::D1, Key::ASin});
+    num(c, "90", "sin⁻¹ 1 in degrees");
+    assert(std::string(c.expression()).find("asin") != std::string::npos); // shown in the expression
+    tap(c, {Key::AllClear, Key::D2, Key::TenPower});
+    num(c, "100", "10^2");
+    tap(c, {Key::AllClear, Key::Answer});
+    num(c, "0", "no answer yet: Ans does nothing");
+    tap(c, {Key::D3, Key::Add, Key::D4, Key::Equals, Key::AllClear, Key::D2, Key::Mul, Key::Answer, Key::Equals});
+    num(c, "14", "2 × Ans");
+    c.press(Key::Undo);
+    num(c, "7", "undo replays Ans with the value it had");
+    tap(c, {Key::D1, Key::Div, Key::D0, Key::Equals, Key::Answer});
+    num(c, "14", "Ans starts fresh after an error");
+    Calculator fresh; // No answer yet, but Ans still clears an error, like any key.
+    fresh.set_scientific(true);
+    tap(fresh, {Key::D1, Key::Div, Key::D0, Key::Equals});
+    assert(fresh.error());
+    fresh.press(Key::Answer);
+    assert(!fresh.error());
+    num(fresh, "0", "Ans clears an error even with no answer");
+}
+
+static void graph_formulas() {
+    auto typed = [](std::initializer_list<Key> keys) {
+        auto graph = std::make_unique<Graph>();
+        for (auto key : keys) graph->press(key);
+        return graph;
+    };
+    auto g = typed({Key::D2, Key::VariableX});
+    assert(g->expression() == "2*x" && g->formula() == "2x" && g->at(3) == 6);
+    g = typed({Key::Sin, Key::VariableX}); // the bracket closes itself, radians
+    assert(g->expression() == "sin(x)" && std::abs(g->at(M_PI / 2) - 1) < 1e-12);
+    g = typed({Key::Sub, Key::VariableX, Key::Square}); // -x² is -(x²)
+    assert(g->at(3) == -9);
+    g = typed({Key::D2, Key::Power, Key::D3, Key::Power, Key::D2}); // 2^3^2 = 2^9
+    assert(g->at(0) == 512);
+    g = typed({Key::VariableX, Key::D2, Key::OpenParen, Key::VariableX, Key::CloseParen, Key::Pi});
+    assert(g->expression() == "x*2*(x)*pi");
+    g = typed({Key::Reciprocal, Key::VariableX});
+    const auto ys = g->sample({1, 0, 0}, 3);
+    assert(ys[0] == -1 && std::isnan(ys[1]) && ys[2] == 1);
+    g = typed({Key::Log, Key::D1, Key::D0, Key::D0, Key::CloseParen, Key::Add, Key::Ln, Key::Euler});
+    assert(std::abs(g->at(0) - 3) < 1e-12);
+    g = typed({Key::VariableX, Key::Add, Key::Equals, Key::Percent, Key::MemRecall});
+    assert(g->formula() == "x+" && !g->valid() && std::isnan(g->at(1)));
+    g->press(Key::Backspace);
+    assert(g->valid() && g->at(4) == 4);
+    g->press(Key::AllClear);
+    assert(g->formula().empty() && !g->valid());
+    assert(typed({Key::D0})->roots({10, 0, 0}, 300).empty()); // y = 0 is flat, not 300 zeros
+    {
+        const auto f = [](double x) { return std::sin(x); };
+        const auto peaks = graph_extrema(f, {10, 0, 0}, 300, true), dips = graph_extrema(f, {10, 0, 0}, 300, false);
+        assert(peaks.size() == 3 && std::abs(peaks[1] - M_PI / 2) < 1e-6 && dips.size() == 3);
+        assert(graph_extrema([](double x) { return std::tan(x); }, {10, 0, 0}, 300, true).empty()); // poles are no peaks
+        assert(graph_extrema([](double x) { return 1 / x; }, {10, 0, 0}, 300, false).empty());
+        assert(graph_extrema([](double) { return 3.0; }, {10, 0, 0}, 300, true).empty());
+        // A curve that levels off has no peak; sharp but finite peaks and cusps are real.
+        assert(graph_extrema([](double x) { return 1 / (1 + std::exp(-10 * x)); }, {10, 0, 0}, 300, true).empty());
+        const auto bell = graph_extrema([](double x) { return 1 / (x * x + 0.001); }, {10, 0, 0}, 300, true);
+        assert(bell.size() == 1 && bell[0] == 0);
+        const auto cusp = graph_extrema([](double x) { return std::sqrt(std::abs(x)); }, {10, 0, 0}, 300, false);
+        assert(cusp.size() == 1 && std::abs(cusp[0]) < 1e-5);
+        assert(graph_extrema([](double x) { return 1 / (x * x); }, {10, 0, 0}, 300, true).empty());
+        const auto cross = graph_roots([](double x) { return x * x - (x + 2); }, {10, 0, 0}, 300); // x² = x + 2
+        assert(cross.size() == 2 && std::abs(cross[0] + 1) < 1e-9 && std::abs(cross[1] - 2) < 1e-9);
+    }
+    g = typed({Key::ASin, Key::VariableX}); // the 2nd layer reaches formulas too
+    assert(g->formula() == "asin(x" && std::abs(g->at(1) - M_PI / 2) < 1e-12);
+    g = typed({Key::D2, Key::TenPower, Key::VariableX});
+    assert(g->formula() == "2×10^(x" && std::abs(g->at(1) - 20) < 1e-12);
+    assert(typed({Key::VariableX, Key::Sign})->formula() == "x"); // ± is not a Graph key
+    assert(typed({Key::D2, Key::Reciprocal, Key::VariableX})->formula() == "2×1/(x"); // not "21/(x"
+    assert(typed({Key::VariableX, Key::Square, Key::D2})->formula() == "x²×2");
+    g = typed({Key::Reciprocal, Key::VariableX}); // a pole changes sign but is no zero
+    assert(g->roots({10, 0, 0}, 300).empty());
+    g = typed({Key::Sin, Key::VariableX});
+    const auto zeros = g->roots({10, 0, 0}, 300);
+    assert(zeros.size() == 7 && zeros[3] == 0 && std::abs(zeros[4] - M_PI) < 1e-12);
+    GraphWindow wide;
+    wide.half_x = 13;
+    assert(graph_table_step({}) == 1 && graph_table_step(wide) == 1 && graph_table_step({40, 0, 0}) == 5);
+}
+
+// A Scientific error or open history stays with the calculator: Graph still shows its own Shift page.
+static void graph_shift_ignores_hidden_calculator_state() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    button(app, SurfaceButton::PadBank);
+    type_app(app, "1");
+    pad(app, mpc_pad(Key::Div));
+    type_app(app, "0");
+    press_equals(app);
+    assert(app.view().page == CalculatorPage::Error);
+    button(app, SurfaceButton::PadBank);
+    assert(app.view().page == CalculatorPage::Graph);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().page == CalculatorPage::Graph);
+}
+
+static void pad_bank_switches_to_scientific() {
+    Session session;
+    CalculatorApp app;
+    app.attach(session);
+    auto pad_bank_light = [&app] {
+        SurfaceLights lights;
+        app.lights(lights, {});
+        int light = -1;
+        int bank_a = -1, bank_b = -1, bank_c = -1;
+        lights.update([&](const MidiPacket& message) {
+            if (message.size == 3 && message.bytes[1] == 35) light = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 57) bank_a = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 58) bank_b = message.bytes[2];
+            if (message.size == 3 && message.bytes[1] == 59) bank_c = message.bytes[2];
+            return true;
+        }, 256);
+        assert((bank_a > 0) + (bank_b > 0) + (bank_c > 0) == 1 && (bank_a <= 0) == (light > 0));
+        return light;
+    };
+    pad(app, 2); pad(app, 9); // 30
+    button(app, SurfaceButton::PadBank);
+    auto view = app.view();
+    assert(view.scientific && !view.radians && view.result == "30" && view.popup_title.empty());
+    assert(pad_bank_light() > 0);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    pad(app, 12); // sin
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().result == "0.5");
+    for (unsigned index = 0; index < 16; ++index) {
+        assert(shifted_pad_key(PadLayout::Mpc, index, PadMode::Scientific) ==
+               shifted_pad_key(PadLayout::Calculator, index, PadMode::Scientific));
+        assert(*calculator_key_label(scientific_pad_key(index)));
+    }
+    // 2nd (Shift pad 3) puts the next Shift press on the 2nd layer: sin becomes sin⁻¹.
+    button(app, SurfaceButton::Shift);
+    pad(app, 3);
+    assert(app.view().second);
+    pad(app, 12);
+    button(app, SurfaceButton::Shift, false);
+    view = app.view();
+    assert(view.result == "30" && !view.second);
+    // K3 sets the angle (left half DEG, right half RAD) and takes the footer bracket.
+    control(app, SurfaceControl::K3, 0, 127);
+    assert(app.view().radians && app.view().main_knob == 2);
+    control(app, SurfaceControl::K3, 0, 100);
+    assert(app.view().radians);
+    control(app, SurfaceControl::K3, 0, 0);
+    assert(!app.view().radians);
+    control(app, SurfaceControl::K3, 0, 127);
+    assert(app.view().radians);
+    button(app, SurfaceButton::Minus); // Undo the angle; knob jitter in the same half must not redo it
+    assert(!app.view().radians);
+    control(app, SurfaceControl::K3, 0, 126);
+    assert(!app.view().radians);
+    button(app, SurfaceButton::PadBank);
+    // Bank C graphs. The X pad replaces =; the calculator keeps its value underneath.
+    assert(app.view().page == CalculatorPage::Graph && pad_bank_light() > 0);
+    for (auto key : {Key::Equals, Key::Mul, Key::Equals, Key::Sub, Key::D4}) pad(app, mpc_pad(key)); // x×x−4
+    view = app.view();
+    assert(view.graph_formula[0] == "x×x−4" && view.graph_valid[0] && view.graph_y[0].size() == size_t(graph_columns));
+    assert(view.graph_y[0].front() == 96.0f && view.graph.trace_column < 0 && view.graph_formula[1].empty());
+    // Wheel push hops the trace from zero to zero, then wraps round.
+    button(app, SurfaceButton::WheelPush);
+    view = app.view();
+    assert(std::abs(view.graph.trace_x + 2) < 1e-9 && view.trace_text.rfind("Zero at x=-2", 0) == 0);
+    button(app, SurfaceButton::WheelPush);
+    assert(std::abs(app.view().graph.trace_x - 2) < 1e-9);
+    button(app, SurfaceButton::WheelPush);
+    assert(std::abs(app.view().graph.trace_x + 2) < 1e-9);
+    pad(app, mpc_pad(Key::Add)); // an edit moves the curve: the zero label must go
+    assert(std::isnan(app.view().graph.trace_x) && app.view().trace_text.rfind("Zero", 0) != 0);
+    button(app, SurfaceButton::Erase);
+    control(app, SurfaceControl::Wheel, 1);
+    view = app.view();
+    assert(std::isnan(view.graph.trace_x) && view.trace_text.find("y=") != std::string::npos);
+    // The Trace button steps on from Zero: Min jumps to the bottom of x×x−4, Max and y1=y2 find nothing.
+    button(app, SurfaceButton::TopLeft);
+    view = app.view();
+    assert(view.graph.find == GraphFind::Min && view.graph.trace_x == 0 && view.trace_text == "Min x=0 y=-4");
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().graph.find == GraphFind::Max && app.view().popup_title == "Maximum");
+    button(app, SurfaceButton::TopLeft);
+    assert(app.view().graph.find == GraphFind::Cross && app.view().popup_body == "Type both y1 and y2 first.");
+    button(app, SurfaceButton::TopLeft); // Trace off
+    assert(app.view().graph.trace_column < 0);
+    control(app, SurfaceControl::K1, 0, 85);
+    assert(app.view().graph.window.half_x == 20 && app.view().graph.knobs[0] == 85);
+    control(app, SurfaceControl::K3, 0, 64);
+    assert(app.view().graph.knob == 2); // the footer bracket follows the last knob
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopMiddle); // Shift: Reset view
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().graph.window.half_x == 10 && app.view().graph.knobs[0] == 64);
+    // Table: steps of 1 at ±10, the middle of the view on the fourth row. The wheel scrolls it.
+    button(app, SurfaceButton::TopRight);
+    view = app.view();
+    assert(view.graph.table && view.graph_table.size() == size_t(graph_table_rows));
+    assert(view.graph_table[3][0] == "0" && view.graph_table[3][1] == "-4" && view.graph_table[3][2].empty());
+    control(app, SurfaceControl::Wheel, 1);
+    assert(app.view().graph_table[0][0] == "-2" && app.view().graph_table[0][1] == "0");
+    control(app, SurfaceControl::K1, 0, 127); // zoom out: step 10, rows snap onto it
+    assert(app.view().graph_table[0][0] == "0" && app.view().graph_table[1][0] == "10");
+    control(app, SurfaceControl::K1, 0, 64);
+    button(app, SurfaceButton::TopRight);
+    assert(!app.view().graph.table);
+    // y2 takes its own formula; y1 stays.
+    button(app, SurfaceButton::TopMiddle);
+    pad(app, mpc_pad(Key::Equals));
+    view = app.view();
+    assert(view.graph.curve == 1 && view.graph_formula[1] == "x" && view.graph_formula[0] == "x×x−4");
+    button(app, SurfaceButton::WheelPush);
+    assert(app.view().graph.trace_x == 0);
+    button(app, SurfaceButton::Shift);
+    button(app, SurfaceButton::TopRight); // Shift: Clear y=
+    button(app, SurfaceButton::Shift, false);
+    button(app, SurfaceButton::WheelPush);
+    view = app.view();
+    assert(view.graph_formula[1].empty() && view.popup_title == "Zero" && view.graph.trace_column < 0);
+    {
+        // The popup must reach the screen on the Graph page, not just the view.
+        auto render = [](const CalculatorView& shown) {
+            juce::Image image(juce::Image::ARGB, screen_width, screen_height, true);
+            juce::Graphics graphics(image);
+            draw_calculator_page(graphics, calculator_typeface(), shown);
+            return image;
+        };
+        auto quiet = view;
+        quiet.popup_title.clear();
+        quiet.popup_body.clear();
+        const auto with = render(view), without = render(quiet);
+        bool differs = false;
+        for (int y = 0; y < screen_height && !differs; ++y)
+            for (int x = 0; x < screen_width && !differs; ++x) differs = with.getPixelAt(x, y) != without.getPixelAt(x, y);
+        assert(differs);
+    }
+    button(app, SurfaceButton::TopMiddle);
+    button(app, SurfaceButton::Erase);
+    assert(app.view().graph_formula[0] == "x×x−" && !app.view().graph_valid[0]);
+    button(app, SurfaceButton::Shift);
+    assert(app.view().page == CalculatorPage::Shift);
+    pad(app, 1); // |x| replaces n!
+    pad(app, 0); // e replaces ±
+    assert(app.view().graph_formula[0] == "x×x−abs(e");
+    button(app, SurfaceButton::Erase); // Shift + Erase clears
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().graph_formula[0].empty() && app.view().result == "30");
+    button(app, SurfaceButton::PadBank);
+    view = app.view();
+    assert(!view.scientific && view.result == "30");
+    assert(pad_bank_light() <= 0);
+    button(app, SurfaceButton::Shift);
+    pad(app, 6); // 7: in Standard, Shift leaves digits alone
+    button(app, SurfaceButton::Shift, false);
+    assert(app.view().result == "7");
+}
+
 static int32_t click_sample(CalculatorApp& app) {
     pad(app, 0);
     AudioBlock input {}, output {};
@@ -542,7 +963,6 @@ static void sampler_button_popups() {
         {SurfaceButton::Seq, "Sequence of operations: left to right."},
         {SurfaceButton::Sample, "Sample size: 1."},
         {SurfaceButton::SampleSelect, "Selected: the answer."},
-        {SurfaceButton::PadBank, "Pad Bank balance: 0"},
         {SurfaceButton::PadFx, "No effects. Results are dry."},
         {SurfaceButton::KnobFx, "Knob FX: K1 sets decimals."},
         {SurfaceButton::TapTempo, "Tempo has no effect on arithmetic."},
@@ -602,7 +1022,7 @@ static void sampler_button_popups_cycle() {
         SurfaceButton::Chop, SurfaceButton::Mute, SurfaceButton::Loop,
         SurfaceButton::SixteenLevels, SurfaceButton::Play, SurfaceButton::Stop,
         SurfaceButton::SampleRecord, SurfaceButton::SeqRecord, SurfaceButton::Seq,
-        SurfaceButton::Sample, SurfaceButton::SampleSelect, SurfaceButton::PadBank,
+        SurfaceButton::Sample, SurfaceButton::SampleSelect,
         SurfaceButton::PadFx, SurfaceButton::KnobFx, SurfaceButton::TapTempo,
     };
     for (auto key : buttons) {
@@ -1274,7 +1694,8 @@ static void settings_knobs_set_each_row() {
     assert(!app.view().settings.click);
     control(app, SurfaceControl::K3, 0, 127);
     assert(app.view().settings.brightness == CalculatorSettings::Brightness::Bright);
-    control(app, SurfaceControl::Wheel, 1);
+    assert(app.view().settings_row == 2); // the knob moves the highlight and the footer bracket
+    control(app, SurfaceControl::Wheel, -1);
     button(app, SurfaceButton::Plus);
     assert(app.view().settings.click);
 }
@@ -1406,6 +1827,12 @@ int main(int argc, char** argv) {
         {"main_volume_click", main_volume_scales_the_click},
         {"drum_machine_eggs", drum_machine_easter_eggs},
         {"sampler_popups", sampler_button_popups},
+        {"scientific_maths", scientific_mode_maths},
+        {"scientific_angle_undo", scientific_angle_and_undo},
+        {"pad_bank_scientific", pad_bank_switches_to_scientific},
+        {"graph_formulas", graph_formulas},
+        {"second_layer_answer", second_layer_and_answer},
+        {"graph_shift_hidden_state", graph_shift_ignores_hidden_calculator_state},
         {"sampler_popups_cycle", sampler_button_popups_cycle},
         {"speaker_reconcile", speaker_reconcile_policy},
         {"fixed_decimals", fixed_decimals_preserve_grouping_and_scientific_notation},

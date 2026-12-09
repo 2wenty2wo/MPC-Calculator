@@ -16,6 +16,16 @@ build/obj/calculator_font.o: src/calculator/calculator_font.S $(FONT_FILE)
 	$(CC) -c $< -o $@
 endif
 
+# tinyexpr (zlib) parses graph formulas. Pinned and checked in src/calculator/dependencies.py.
+# TE_POW_FROM_RIGHT: 2^3^2 = 2^9 and -x^2 = -(x^2), as on paper.
+TINYEXPR := build/deps/tinyexpr
+OBJECTS += build/obj/tinyexpr.o
+$(TARGET): build/obj/tinyexpr.o
+build/obj/tinyexpr.o: $(TINYEXPR)/tinyexpr.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -DTE_POW_FROM_RIGHT -c $< -o $@
+build/obj/calculator/graph.o: private CPPFLAGS += -isystem $(TINYEXPR)
+
 SPLASH_FILE := build/assets/sampleboot.png
 OBJECTS += build/obj/calculator_splash.o
 $(TARGET): build/obj/calculator_splash.o

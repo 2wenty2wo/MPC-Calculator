@@ -51,6 +51,46 @@ int write_calculator_preview(const std::string& png_path) {
     capture(variant("-settings"), view, face);
     view.page = CalculatorPage::Power;
     capture(variant("-power"), view, face);
+    CalculatorView scientific;
+    scientific.scientific = true;
+    scientific.mode = PadMode::Scientific;
+    scientific.result = "0";
+    capture(variant("-sci-empty"), scientific, face);
+    scientific.expression = "sin( 30 )";
+    scientific.result = "0.5";
+    capture(variant("-sci"), scientific, face);
+    scientific.page = CalculatorPage::Shift;
+    capture(variant("-sci-shift"), scientific, face);
+    scientific.second = true; // 2nd latched: inverse trig, 10^x and Ans.
+    scientific.expression = "asin( 0.5 )";
+    scientific.result = "30";
+    capture(variant("-sci-2nd"), scientific, face);
+    // y1 = x × sin(x) traced to a zero, y2 = x ÷ 2 behind it.
+    using Key = Calculator::Key;
+    std::array<Graph, 2> graphs;
+    for (auto key : {Key::VariableX, Key::Mul, Key::Sin, Key::VariableX, Key::CloseParen}) graphs[0].press(key);
+    for (auto key : {Key::VariableX, Key::Div, Key::D2}) graphs[1].press(key);
+    CalculatorView plot;
+    plot.page = CalculatorPage::Graph;
+    plot.mode = PadMode::Graph;
+    GraphScreen screen;
+    {
+        const std::array<Graph, 2> empty;
+        fill_graph_view(plot, empty, screen); // The first look: no formula yet, so the hint shows.
+        capture(variant("-graph-help"), plot, face);
+    }
+    screen.trace_x = graphs[0].roots(screen.window, graph_columns)[3]; // π: -3π, -2π, -π, then π (0 only touches)
+    screen.trace_column = 196;
+    screen.find = GraphFind::Zero;
+    fill_graph_view(plot, graphs, screen);
+    capture(variant("-graph"), plot, face);
+    plot.page = CalculatorPage::Shift;
+    capture(variant("-graph-shift"), plot, face);
+    plot.page = CalculatorPage::Graph;
+    screen.table = true;
+    screen.table_x = -3;
+    fill_graph_view(plot, graphs, screen);
+    capture(variant("-graph-table"), plot, face);
     juce::Image splash(juce::Image::ARGB, screen_width, screen_height, true);
     {
         juce::Graphics graphics(splash);

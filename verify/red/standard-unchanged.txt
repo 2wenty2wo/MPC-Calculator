@@ -1,0 +1,7 @@
+# Hand-seeded defect for standard-unchanged: in src/calculator/calculator.cpp replaced
+#           if (!scientific) strip_brackets(expression);
+# with
+#           if (false) strip_brackets(expression);
+# command: sh verify/check.sh standard
+FAIL calculator-test
+exit: 0

@@ -46,6 +46,11 @@ std::string ungroup(std::string s) {
     return s;
 }
 
+// Standard has no bracket keys: its only brackets wrap functions, and it shows them bare.
+template <class Text> void strip_brackets(Text& s) {
+    s.erase(std::remove_if(s.begin(), s.end(), [](auto ch) { return ch == '(' || ch == ')'; }), s.end());
+}
+
 class ResourceProvider : public CalculationManager::IResourceProvider {
 public:
     std::wstring GetCEngineString(std::wstring_view id) override {
@@ -62,6 +67,16 @@ public:
             {L"50", L"0"}, {L"51", L"1"}, {L"52", L"2"}, {L"53", L"3"}, {L"54", L"4"},
             {L"55", L"5"}, {L"56", L"6"}, {L"57", L"7"}, {L"58", L"8"}, {L"59", L"9"},
             {L"97", L"negate"},
+            // Scientific mode. Trig names are the same in DEG and RAD; the screen shows the mode.
+            {L"17", L"^"}, {L"22", L"sin"}, {L"23", L"cos"}, {L"24", L"tan"}, {L"28", L"ln"},
+            {L"29", L"log"}, {L"33", L"fact"}, {L"34", L"1/x"}, {L"40", L"π"},
+            {L"48", L"("}, {L"49", L")"},
+            {L"67", L"sin"}, {L"68", L"cos"}, {L"69", L"tan"},
+            {L"73", L"sin"}, {L"74", L"cos"}, {L"75", L"tan"},
+            // Inverse trig (2nd layer), the same in DEG and RAD; 10^x has two ids. The font has no ⁻, so asin, not sin⁻¹.
+            {L"70", L"asin"}, {L"71", L"acos"}, {L"72", L"atan"},
+            {L"76", L"asin"}, {L"77", L"acos"}, {L"78", L"atan"}, {L"37", L"10^"}, {L"89", L"10^"},
+            {L"88", L"e^"}, {L"91", L"sqr"}, {L"94", L"fact"}, {L"95", L"1/"},
             {SIDS_DIVIDEBYZERO, L"Cannot divide by 0"}, {SIDS_DOMAIN, L"Cannot find that root"},
             {SIDS_UNDEFINED, L"Cannot divide by 0"}, {SIDS_POS_INFINITY, L"Number is too large"},
             {SIDS_NEG_INFINITY, L"Number is too large"}, {SIDS_ABORTED, L"Calculation stopped"},
@@ -81,6 +96,7 @@ public:
     std::wstring expression;
     std::wstring saved;
     bool is_error = false;
+    bool scientific = false;
     unsigned history_added = 0;
 
     void SetPrimaryDisplay(const std::wstring& displayString, bool isError) override {
@@ -97,6 +113,7 @@ public:
             if (i) expression += L' ';
             expression += (*tokens)[i].first;
         }
+        if (!scientific) strip_brackets(expression);
     }
     void SetParenthesisNumber(unsigned int) override {}
     void OnNoRightParenAdded() override {}
@@ -134,6 +151,23 @@ Command to_command(Calculator::Key key) {
     case K::Sqrt: return Command::CommandSQRT;
     case K::Backspace: return Command::CommandBACK;
     case K::AllClear: return Command::CommandCLEAR;
+    case K::Sin: return Command::CommandSIN;
+    case K::Cos: return Command::CommandCOS;
+    case K::Tan: return Command::CommandTAN;
+    case K::Pi: return Command::CommandPI;
+    case K::Ln: return Command::CommandLN;
+    case K::Log: return Command::CommandLOG;
+    case K::Square: return Command::CommandSQR;
+    case K::Power: return Command::CommandPWR;
+    case K::OpenParen: return Command::CommandOPENP;
+    case K::CloseParen: return Command::CommandCLOSEP;
+    case K::Reciprocal: return Command::CommandREC;
+    case K::Factorial: return Command::CommandFAC;
+    case K::ExpE: return Command::CommandPOWE;
+    case K::ASin: return Command::CommandASIN;
+    case K::ACos: return Command::CommandACOS;
+    case K::ATan: return Command::CommandATAN;
+    case K::TenPower: return Command::CommandPOW10;
     default: return Command::CommandNULL;
     }
 }
@@ -151,12 +185,25 @@ struct Calculator::Impl {
         Display display;
         CalculatorManager manager {&display, &resources};
         EraseStage erase_stage = EraseStage::Normal;
-        Engine() { manager.SetStandardMode(); }
+        bool radians;
+        Engine(bool scientific, bool rad) : radians(rad) {
+            display.scientific = scientific;
+            if (!scientific) {
+                manager.SetStandardMode();
+                return;
+            }
+            manager.SetScientificMode();
+            // Standard's 16 digits: 32 do not fit the 320 px screen.
+            manager.SetPrecision(16);
+            manager.UpdateMaxIntDigits(); // Input cap follows: a 17th digit is ignored, as in Standard.
+            if (radians) manager.SendCommand(Command::CommandRAD);
+        }
     };
     struct Edit {
         Key key;
         std::optional<Value> tape_recall;
         std::optional<Memory> memory_before;
+        std::optional<Value> answer; // Ans: the value it stood for when pressed, so replay matches.
     };
     struct TapeEntry {
         std::string display;
@@ -164,10 +211,14 @@ struct Calculator::Impl {
         Value value;
     };
 
-    std::unique_ptr<Engine> engine = std::make_unique<Engine>();
+    bool scientific = false;
+    bool radians_at_clear = false;
+    std::unique_ptr<Engine> engine = std::make_unique<Engine>(false, false);
     std::deque<TapeEntry> tape;
     std::vector<Edit> edits, redo;
     Memory memory_at_clear;
+    std::optional<Value> value_at_clear; // The number a mode switch kept: the start, not an edit.
+    std::optional<Value> last_answer; // Ans. Survives AC and mode switches, as on a TI-83.
     bool replayable = true;
 
     void apply(const Edit& edit) {
@@ -181,9 +232,14 @@ struct Calculator::Impl {
         if (engine->display.is_error) {
             manager.SendCommand(Command::CommandCLEAR);
             if (edit.key > Key::D9 && edit.key != Key::Dot && edit.key != Key::DoubleZero &&
-                edit.key != Key::MemRecall) return;
+                edit.key != Key::MemRecall && edit.key != Key::Pi && edit.key != Key::OpenParen &&
+                edit.key != Key::AngleToggle && edit.key != Key::Answer) return;
         }
         if (edit.memory_before) manager.SetMemoryValues(*edit.memory_before);
+        if (edit.answer) {
+            manager.RecallValue(*edit.answer);
+            return;
+        }
         switch (edit.key) {
         case Key::DoubleZero:
             manager.SendCommand(Command::Command0);
@@ -195,6 +251,13 @@ struct Calculator::Impl {
             if (!manager.MemoryValues().empty()) manager.MemorizedNumberLoad(0);
             break;
         case Key::MemClear: manager.MemorizedNumberClearAll(); break;
+        case Key::Answer: break; // Only reached with no answer: the error clear above was the whole job.
+        case Key::AngleToggle:
+            // An edit, so undo and replay restore the angle that each step ran with.
+            engine->radians = !engine->radians;
+            manager.SendCommand(engine->radians ? Command::CommandRAD : Command::CommandDEG);
+            engine->erase_stage = erase_stage;
+            break;
         case Key::Backspace:
             manager.SendCommand(Command::CommandBACK);
             if (erase_stage == EraseStage::Equation) {
@@ -215,8 +278,9 @@ struct Calculator::Impl {
 
     void rebuild() {
         auto memory = engine->manager.MemoryValues();
-        engine = std::make_unique<Engine>();
+        engine = std::make_unique<Engine>(scientific, radians_at_clear);
         engine->manager.SetMemoryValues(memory_at_clear);
+        if (value_at_clear) engine->manager.RecallValue(*value_at_clear);
         for (const auto& edit : edits) apply(edit);
         engine->manager.SetMemoryValues(memory);
     }
@@ -227,7 +291,10 @@ struct Calculator::Impl {
         if (history_before != engine->display.history_added) {
             const auto& latest = engine->manager.GetHistoryItems().back()->historyItemVector;
             if (tape.size() == tape_capacity) tape.pop_front();
-            tape.push_back({narrow(latest.result), narrow(latest.expression), engine->manager.CurrentValue()});
+            auto expression = narrow(latest.expression);
+            if (!scientific) strip_brackets(expression);
+            tape.push_back({narrow(latest.result), std::move(expression), engine->manager.CurrentValue()});
+            last_answer = engine->manager.CurrentValue();
         }
 
         redo.clear();
@@ -245,9 +312,42 @@ struct Calculator::Impl {
         engine->manager.SendCommand(Command::CommandCLEAR);
         engine->erase_stage = EraseStage::Normal;
         memory_at_clear = engine->manager.MemoryValues();
+        radians_at_clear = engine->radians;
+        value_at_clear.reset();
         edits.clear();
         redo.clear();
         replayable = true;
+    }
+
+    void switch_mode(bool on) {
+        const bool keep = !engine->display.is_error;
+        // A number being typed is not in CurrentValue yet: retype it instead.
+        const auto shown = engine->display.primary;
+        const bool recording = engine->manager.IsEngineRecording();
+        const bool typing = keep && recording && shown != L"0"; // A typed or fresh 0 stays 0.
+
+        const Value value = engine->manager.CurrentValue();
+        const auto memory = engine->manager.MemoryValues();
+        const bool radians = engine->radians;
+        scientific = on;
+        engine = std::make_unique<Engine>(on, radians);
+        engine->manager.SetMemoryValues(memory);
+        memory_at_clear = memory;
+        radians_at_clear = radians;
+        value_at_clear.reset();
+        edits.clear();
+        redo.clear();
+        replayable = true;
+        if (typing) {
+            for (wchar_t ch : shown) {
+                if (ch >= L'0' && ch <= L'9') record({Key(unsigned(Key::D0) + unsigned(ch - L'0')), std::nullopt, std::nullopt, std::nullopt});
+                else if (ch == L'.') record({Key::Dot, std::nullopt, std::nullopt, std::nullopt});
+            }
+            if (!shown.empty() && shown.front() == L'-') record({Key::Sign, std::nullopt, std::nullopt, std::nullopt});
+        } else if (keep && !recording && !(value == Value(0))) {
+            value_at_clear = value;
+            engine->manager.RecallValue(value);
+        }
     }
 };
 
@@ -267,6 +367,8 @@ void Calculator::refresh_from_engine() {
     expression_ = narrow(impl_->engine->display.expression);
     error_ = impl_->engine->display.is_error;
     error_message_ = error_ ? result_ : "";
+    // The engine's strings are global; log(0) and ln(−1) share the square-root message.
+    if (impl_->scientific && error_message_ == "Cannot find that root") error_message_ = "Invalid input";
     if (error_) result_ = "ERROR";
     has_memory_ = !impl_->engine->manager.MemoryValues().empty();
     saved_number_ = narrow(impl_->engine->display.saved);
@@ -309,6 +411,7 @@ void Calculator::apply_decimals_display() {
 void Calculator::press(Key key) {
     using K = Key;
     auto& state = *impl_;
+    if (key >= K::VariableX || (key >= K::Sin && !state.scientific)) return;
     if (viewing_tape_ && key != K::Equals) {
         close_tape();
         return;
@@ -334,9 +437,16 @@ void Calculator::press(Key key) {
         state.clear();
     } else {
         const bool recovering = state.engine->display.is_error;
-        Impl::Edit edit {key, std::nullopt, std::nullopt};
+        Impl::Edit edit {key, std::nullopt, std::nullopt, std::nullopt};
         if (recall_tape) {
             edit.tape_recall = state.tape[size_t(tape_index_)].value;
+        } else if (key == K::Answer) {
+            // No answer yet: nothing to recall, but an error still clears, as any key does.
+            if (!state.last_answer && !recovering) {
+                refresh_from_engine();
+                return;
+            }
+            edit.answer = state.last_answer;
         } else if (key == K::MemRecall ||
                    (!recovering && (key == K::MemPlus || key == K::MemMinus || key == K::MemClear))) {
             const auto& memory = state.engine->manager.MemoryValues();
@@ -350,6 +460,16 @@ void Calculator::press(Key key) {
     }
     refresh_from_engine();
 }
+
+void Calculator::set_scientific(bool on) {
+    if (on == impl_->scientific) return;
+    impl_->switch_mode(on);
+    viewing_tape_ = false;
+    refresh_from_engine();
+}
+
+bool Calculator::scientific() const { return impl_->scientific; }
+bool Calculator::radians() const { return impl_->engine->radians; }
 
 void Calculator::set_decimals(int mode) {
     decimals_ = std::clamp(mode, -1, 6);

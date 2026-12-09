@@ -1,0 +1,10 @@
+# Hand-seeded defect for undo-replay: in src/calculator/calculator.cpp replaced
+#   std::make_unique<Engine>(scientific, radians_at_clear);
+# with
+#   std::make_unique<Engine>(scientific, false);
+# command: sh verify/check.sh scientific_angle_undo
+FAIL redo replays in radians after AC: got '0.0274121335920443' (raw '0.0274121335920443') want '1'
+calculator-test: tests/calculator.cpp:83: void num(Calculator&, const char*, const char*): Assertion `false && what' failed.
+qemu: uncaught target signal 6 (Aborted) - core dumped
+Aborted (core dumped)
+exit: 0

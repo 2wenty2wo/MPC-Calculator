@@ -118,6 +118,7 @@ def collect(binary, version, commit):
     files["licenses/THIRD_PARTY.md"] = (ROOT / "THIRD_PARTY.md").read_bytes()
     files["licenses/CalcManager-MIT.txt"] = (ROOT / "licenses/CalcManager-MIT.txt").read_bytes()
     files["licenses/JetBrainsMono-OFL.txt"] = (ROOT / "licenses/JetBrainsMono-OFL.txt").read_bytes()
+    files["licenses/tinyexpr-zlib.txt"] = (ROOT / "licenses/tinyexpr-zlib.txt").read_bytes()
     files["licenses/sample-base-THIRD_PARTY.md"] = (base.ROOT / "THIRD_PARTY.md").read_bytes()
     files["licenses/GPL-2.0.txt"] = (base.ROOT / "LICENSES/GPL-2.0.txt").read_bytes()
     files["licenses/JUCE-LICENSE.md"] = (ROOT / "build/deps/JUCE/LICENSE.md").read_bytes()

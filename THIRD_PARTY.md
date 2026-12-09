@@ -17,3 +17,8 @@
   JetBrains s.r.o., SIL Open Font License 1.1. The pinned, SHA-256-verified
   Regular TTF is embedded in the calculator binary. The licence ships in
   [licenses/JetBrainsMono-OFL.txt](licenses/JetBrainsMono-OFL.txt).
+- [tinyexpr](https://github.com/codeplea/tinyexpr), Copyright (C) 2015-2026
+  Lewis Van Winkle, zlib licence. Parses and evaluates graph formulas.
+  Pinned commit `ba2e32bbcc2d1e644a7e132d24c2f542821cabe0`, SHA-256-verified,
+  built with `TE_POW_FROM_RIGHT`. The licence ships in
+  [licenses/tinyexpr-zlib.txt](licenses/tinyexpr-zlib.txt).

@@ -9,10 +9,13 @@
 
 namespace {
 Calculator::Key parse_key(std::string_view key) {
-    constexpr std::array<std::string_view, 28> keys {
+    constexpr std::array<std::string_view, 47> keys {
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
         ".", "=", "+", "-", "*", "/", "%", "neg", "sqrt", "00",
-        "del", "ac", "m+", "m-", "mr", "mc", "undo", "redo"
+        "del", "ac", "m+", "m-", "mr", "mc", "undo", "redo",
+        "sin", "cos", "tan", "pi", "ln", "log", "sqr", "pow",
+        "(", ")", "rec", "fact", "exp", "drg",
+        "asin", "acos", "atan", "pow10", "ans"
     };
     for (unsigned i = 0; i < keys.size(); ++i)
         if (key == keys[i]) return static_cast<Calculator::Key>(i);
@@ -20,6 +23,7 @@ Calculator::Key parse_key(std::string_view key) {
 }
 }
 
+// One calculation per line. "sci" and "std" switch the engine mode.
 int main() {
     std::ios::sync_with_stdio(false);
     try {
@@ -27,7 +31,8 @@ int main() {
             Calculator calculator;
             std::istringstream commands(line);
             for (std::string key; commands >> key;) {
-                calculator.press(parse_key(key));
+                if (key == "sci" || key == "std") calculator.set_scientific(key == "sci");
+                else calculator.press(parse_key(key));
                 std::cout << calculator.result() << '\t' << calculator.expression()
                           << '\t' << calculator.error_message() << '\n';
             }
